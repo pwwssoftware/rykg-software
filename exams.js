@@ -2,7 +2,7 @@ import {doc,getDoc,getDocs,collection,query,where,setDoc,writeBatch} from "https
 import {SUBJECTS} from "./tests.js";
 const NAMES=['1st Term','Mid Term','Annual Examination','Pre-Board','December Test'];
 const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';
-const REMARK={'A+':'Excellent. Keep it up.',A:'Very good.',B:'Good. Can do better.',C:'Satisfactory. Needs more hard work.',D:'Needs improvement.',F:'Fail. Needs special attention.'};
+const REMARK={'A+':'Excellent Performance. Keep it up.',A:'Very Good Performance. Keep it up.',B:'Good Performance. Further improvement is possible.',C:'Satisfactory. Needs more hard work.',D:'Needs improvement. Work harder.',F:'Fail. Needs special attention.'};
 const board=c=>/^(9|10|11|12|IX|X|XI|XII)$|Year/i.test(c);
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 
@@ -19,20 +19,20 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  const show=(html,wide)=>{const b=m.querySelector('#res');b.innerHTML=`<p class="noprint"><button id="pr">Print / PDF</button> <button id="xl">Export Excel</button></p><style>@page{size:A4 ${wide?'landscape':'portrait'};margin:10mm}.grid-t td,.grid-t th{border:1px solid #888;padding:2px 5px}.pg{break-after:page}@media print{body{font-size:12px}.box{padding:0}}</style>${html}`;
   b.querySelector('#pr').onclick=()=>print();b.querySelector('#xl').onclick=()=>{const t=b.querySelector('.grid-t');t?XLSX.writeFile(XLSX.utils.table_to_book(t,{raw:true}),'exam.xlsx'):say('Nothing to export')}};
 
- const CSS=`.rc,.rs{--t:#12483f;--g:#d99a22;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:Georgia,"Noto Sans",serif;line-height:1.4;color:#17211f;background:#fff}
- .rc{border:5px double var(--t);outline:2px solid var(--g);outline-offset:-11px;padding:22px;margin:0 auto 16px;max-width:760px;break-inside:avoid;break-after:page}
- .rh{display:flex;align-items:center;gap:12px;text-align:center}.rh>div{flex:1}.rh img,.rh .ph{width:82px;height:100px;object-fit:contain}.rh h2{margin:0;color:var(--t);font-size:19px}.rh small{display:block}
- .band{background:var(--t);color:#fff;text-align:center;padding:6px;margin:10px 0;border-bottom:4px solid var(--g);font-weight:bold;letter-spacing:1px}
- .info{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}.info span{border-bottom:1px dotted #888}
- .rc table,.rs table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}.rc th,.rs th{background:var(--t);color:#fff}.rc td,.rc th,.rs td,.rs th{border:1px solid #9aa;padding:4px 6px;text-align:center}
- .rc td:nth-child(2){text-align:left}.rc tr:nth-child(odd) td,.rs tr:nth-child(odd) td{background:#f1f5f4}.rc tr td.bad,.rs tr td.bad{background:#fde3e3;color:#a30000;font-weight:bold}
- .tiles{display:flex;gap:6px;margin:10px 0}.tiles div{flex:1;border:2px solid var(--t);border-top:6px solid var(--g);text-align:center;padding:6px}.tiles b{display:block;font-size:18px;color:var(--t)}
- .photo{float:right;width:80px;height:100px;object-fit:cover;margin-left:12px;border:1px solid #000}
- .bw .band,.rc.bw th,.rs.bw th{background:#fff;color:#000;border:2px solid #000}.rc.bw tr td,.rs.bw tr td{background:#fff;color:#000;border-color:#000}.bw tr td.bad{font-weight:bold;text-decoration:underline}
- .rc.bw2{border:0;outline:0}.bw2 .band{border-width:2px 0}.bw2 th,.bw2 td{border-width:0 0 1px!important}.bw2 .tiles div{border-width:2px 0 0}
- .rc.lh{border:0;outline:0;padding-left:14mm;padding-right:14mm}.lh .rh{display:none}
- @media print{.rc{margin:0 auto;min-height:260mm}.rc.lh{box-sizing:border-box;min-height:296mm;max-width:none}}`;
- const paint=()=>{const v=m.querySelector('#th')?.value||'#12483f,#d99a22',[t,g]=v.startsWith('bw')?['#000','#000']:v.split(',');m.querySelectorAll('.rc,.rs').forEach(x=>{x.style.setProperty('--t',t);x.style.setProperty('--g',g);if(v.startsWith('bw'))x.classList.add('bw',v)})};
+ const CSS=`.rc,.rs{--t:#0b6b4b;--g:#0b6b4b;-webkit-print-color-adjust:exact;print-color-adjust:exact;font-family:Arial,Helvetica,sans-serif;line-height:1.35;color:#000;background:#fff}
+ .rh{display:flex;align-items:center;text-align:center;gap:8px}.rh>div{flex:1}.rh img,.rh .ph{width:90px;height:80px;object-fit:contain}.rh h2{margin:0;color:var(--t);font-size:17px}.rh h3{margin:2px 0;color:var(--t);font-size:14px}
+ .rc{display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-width:210mm;min-height:296mm;margin:0 auto;padding:10mm 12mm;break-after:page}
+ .rc table,.rs table{width:100%;border-collapse:collapse}
+ .rc .info td{padding:5px 3px;border-bottom:1px dashed var(--t);font-weight:bold}.rc .info td:nth-child(odd){font-size:11px;color:#444;width:22%}
+ .rc .pt{color:var(--t);font-size:17px;margin:10px 0 0;border-bottom:3px solid var(--t)}
+ .rc .m th{color:var(--t);font-size:12px;padding:5px;border-bottom:2px solid var(--t)}.rc .m td{text-align:center;font-weight:bold;font-size:13px;padding:5px;border-bottom:1px solid #999}.rc .m tr:nth-child(even) td{background:#f1f9f5}
+ .ok{color:#067a3b}.rc .m td.bad{color:#b00000}
+ .sign{margin-top:auto;display:flex;justify-content:space-between;padding:0 8mm}.sign span{border-top:2px solid var(--t);width:60mm;text-align:center;font-weight:bold;font-size:12px;padding-top:4px}
+ .rs th,.rs td{border:1px solid #555;padding:2px 3px;text-align:center;font-size:11px}.rs th{background:#e7f2ee}.rs td.nm{text-align:left}.rs td.bad{color:#b00000;font-weight:bold}.rs tr{break-inside:avoid}.rs thead{display:table-header-group}
+ .rs .top th{background:#fff;border:0;font-size:13px}.stats{break-before:page}.stats table{margin-bottom:8px}.stats h4{margin:6px 0 2px;color:var(--t)}
+ .bw .rh h2,.bw .rh h3,.bw .pt,.bw .m th,.bw .ok,.bw .m td.bad,.bw td.bad{color:#000!important}.bw th,.bw .m tr td{background:#fff!important}.bw2 th,.bw2 .m td{border-width:0 0 1px!important}
+ .rc.lh .rh>img,.rc.lh .rh>.ph,.rc.lh .school{display:none}`;
+ const paint=()=>{const v=m.querySelector('#th')?.value||'#0b6b4b,#0b6b4b',[t,g]=v.startsWith('bw')?['#000','#000']:v.split(',');m.querySelectorAll('.rc,.rs').forEach(x=>{x.style.setProperty('--t',t);x.style.setProperty('--g',g);if(v.startsWith('bw'))x.classList.add('bw',v)})};
  const two=()=>m.querySelector('#lg2')?.value==='2';
  const logo2=()=>two()&&S.logo2?.startsWith('data:image/')?`<img src="${esc(S.logo2)}" alt="">`:'<span class="ph"></span>';
  const logo=()=>S.logo?.startsWith('data:image/')?`<img src="${esc(S.logo)}" alt="">`:'<span class="ph"></span>';
@@ -65,9 +65,9 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   let missing=0;
   const rows=list.map(s=>{let got=0,max=0,failed=0,incomplete=false;
    const subs=e.papers.map(p=>{const v=marks[p.s]?.[s.adm];if(v===undefined||v===''){missing++;incomplete=true}const n=v==='A'?0:+v||0,pc=n/p.total*100;got+=n;max+=p.total;if(pc<e.pass)failed++;return{...p,v:v??'-',pc}});
-   const pc=max?got/max*100:0,pass=!incomplete&&failed<=e.allow;
+   const pc=max?got/max*100:0,pass=!incomplete&&failed<=e.allow&&pc>=e.pass;
    return{s,subs,got,max,pc,result:incomplete?'Incomplete':pass?'Pass':'Fail',grade:pass?grade(pc):incomplete?'-':'F',pos:'-'}});
-  const passed=rows.filter(r=>r.result==='Pass').map(r=>r.got).sort((a,b)=>b-a);
+  const passed=rows.filter(r=>r.result==='Pass').map(r=>r.got).sort((a,b)=>b-a).filter((v,i,l)=>v!==l[i-1]);
   rows.forEach(r=>{if(r.result==='Pass')r.pos=ord(passed.indexOf(r.got)+1)});
   return{rows,missing};
  }
@@ -81,7 +81,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  }
  function actions(e){
   const a=m.querySelector('#act');
-  a.innerHTML=`<p><select id="sub">${e.papers.filter(p=>mine(e,p.s)).map(p=>`<option>${esc(p.s)}</option>`).join('')}</select> <button id="mk" class="go">Enter marks</button> <button id="aw">Award list</button></p>${boss?`<p><button id="st">Result statement</button> <button id="cd">Result cards</button> <select id="th"><option value="#12483f,#d99a22">Green &amp; gold</option><option value="#14315c,#c49a3a">Navy &amp; gold</option><option value="#6d1f33,#c9973f">Maroon &amp; gold</option><option value="bw1">Black &amp; white – classic</option><option value="bw2">Black &amp; white – minimal</option></select> <label>Logos <select id="lg2"><option value="1">One</option><option value="2">Two</option></select></label> <label><input type="checkbox" id="lh"> Letterhead paper</label> <label>Top and bottom space (mm) <input type="number" id="mm" value="45" min="0" max="80" style="width:70px"></label> <label>Statement order <select id="so"><option value="roll">Roll number</option><option value="pos">Position</option></select></label> ${e.name.startsWith('Annual')?'<button id="pm">Promotion sheet</button>':''} <button id="at">Attendance sheet</button> <button id="ds">Date sheet</button> <button id="sl">Roll no. slips</button> <button id="ed">Edit setup</button> <button id="lk">${e.locked?'Unlock':'Lock'} result</button></p>`:''}`;
+  a.innerHTML=`<p><select id="sub">${e.papers.filter(p=>mine(e,p.s)).map(p=>`<option>${esc(p.s)}</option>`).join('')}</select> <button id="mk" class="go">Enter marks</button> <button id="aw">Award list</button></p>${boss?`<p><button id="st">Result statement</button> <button id="cd">Result cards</button> <select id="th"><option value="#0b6b4b,#0b6b4b">School format</option><option value="#12483f,#d99a22">Green &amp; gold</option><option value="#14315c,#c49a3a">Navy &amp; gold</option><option value="#6d1f33,#c9973f">Maroon &amp; gold</option><option value="bw1">Black &amp; white – classic</option><option value="bw2">Black &amp; white – minimal</option></select> <label>Logos <select id="lg2"><option value="2">Two</option><option value="1">One</option></select></label> <label><input type="checkbox" id="lh"> Letterhead paper</label> <label>Top and bottom space (mm) <input type="number" id="mm" value="45" min="0" max="80" style="width:70px"></label> <label>Signature space from bottom (mm) <input type="number" id="sg" value="20" min="5" max="80" style="width:70px"></label> <label><input type="checkbox" id="ph"> Photo on card</label> <label>Statement order <select id="so"><option value="roll">Roll number</option><option value="pos">Position</option></select></label> ${e.name.startsWith('Annual')?'<button id="pm">Promotion sheet</button>':''} <button id="at">Attendance sheet</button> <button id="ds">Date sheet</button> <button id="sl">Roll no. slips</button> <button id="ed">Edit setup</button> <button id="lk">${e.locked?'Unlock':'Lock'} result</button></p>`:''}`;
   const on=(id,f)=>{const b=a.querySelector(id);if(b)b.onclick=()=>Promise.resolve(f()).catch(fail)};
   const paper=()=>e.papers.find(p=>p.s===a.querySelector('#sub').value);
   const title=`${e.name} ${e.session}`,cls=`Class ${e.cls} ${e.sec}`;
@@ -92,18 +92,36 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   on('#at',async()=>{const l=await roster(e);show(head(`${e.cls} Class Attendance Sheet – ${title}`,`${cls}   No. of Students: ${l.length}   Incharge: ${e.incharge}`)+table(['Roll No','Student Name','Father Name',...(dated.length?dated:e.papers).map(p=>`${p.s} ${p.date}`)],l.map(s=>[s.roll,s.name,s.father,...(dated.length?dated:e.papers).map(()=>'')])),true)});
   on('#ds',()=>show(head(`Date Sheet – ${title}`,cls)+sheetRows()+sign('Exam Incharge','Principal')));
   on('#sl',async()=>{const l=await roster(e);show(l.map((s,i)=>`<div style="border:1px solid #000;padding:8px;margin-bottom:10px;break-inside:avoid">${head('Roll Number Slip – '+title,cls)}<p>Roll No: <b>${esc(s.roll)}</b> &nbsp; Name: ${esc(s.name)} &nbsp; Father: ${esc(s.father)}</p>${sheetRows()}</div>`).join(''))});
-  on('#st',async()=>{const{rows,missing}=await results(e);show(`<style>${CSS}</style>`+(missing?`<p class="noprint">⚠ ${missing} marks are not entered yet.</p>`:'')+`<div class="rs"><div class="rh">${logo()}<div><h2>${esc(S.name)}</h2></div>${logo2()}</div><div class="band">${esc(e.cls)} CLASS RESULT STATEMENT – ${esc(title.toUpperCase())}</div><p>Section: <b>${esc(e.sec)}</b> &nbsp; Class Teacher: <b>${esc(e.incharge)}</b> &nbsp; Students: <b>${rows.length}</b> &nbsp; Pass: <b>${rows.filter(r=>r.result==='Pass').length}</b> &nbsp; Fail: <b>${rows.filter(r=>r.result==='Fail').length}</b></p>
-  <table class="grid-t"><tr>${['Roll','Student Name','Father Name',...e.papers.map(p=>`${p.s} (${p.total})`),'Total','Obtained','%age','Result','Grade','Position'].map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${ordered(rows).map(r=>`<tr>${[r.s.roll,r.s.name,r.s.father].map(v=>`<td>${esc(v)}</td>`).join('')}${r.subs.map(x=>`<td class="${x.v!=='-'&&x.pc<e.pass?'bad':''}">${esc(x.v)}</td>`).join('')}${[r.max,r.got,r.pc.toFixed(2)].map(v=>`<td>${v}</td>`).join('')}<td class="${r.result==='Fail'?'bad':''}">${r.result}</td><td>${r.grade}</td><td>${r.pos}</td></tr>`).join('')}</table>${sign('Prepared by','Checked by','Principal')}</div>`,true);paint()});
+  on('#st',async()=>{const{rows,missing}=await results(e),P=e.papers,n=P.length+9;
+   const heading=`<h2 style="margin:0">${esc(S.name)} (RAHIM YAR KHAN)</h2>${esc(e.cls)} CLASS RESULT STATEMENT OF ${esc(e.name.toUpperCase())} EXAMINATION - SESSION ${esc(e.session)}<br>CLASS TEACHER: ${esc(e.incharge.toUpperCase())} | SECTION: ${esc(e.sec)} | NO. OF STUDENTS: ${rows.length} | NO. OF SUBJECTS: ${P.length}`;
+   const tr=(a,tag='td')=>`<tr>${a.map(v=>`<${tag}>${esc(v)}</${tag}>`).join('')}</tr>`;
+   const tbl=(h,body)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${body.map(r=>tr(r)).join('')}</table>`;
+   const stat=P.map((p,i)=>{const v=rows.map(r=>r.subs[i]),here=v.filter(x=>x.v!=='A'&&x.v!=='-'),ok=here.filter(x=>x.pc>=e.pass).length;return{p,ok,no:here.length-ok,ab:v.filter(x=>x.v==='A').length,rate:here.length?(ok/here.length*100).toFixed(2):'-',mean:here.length?(here.reduce((a,x)=>a+ +x.v,0)/here.length).toFixed(2):'-'}});
+   const absent=rows.filter(r=>r.subs.every(x=>x.v==='A')).length,pass=rows.filter(r=>r.result==='Pass').length,app=rows.length-absent;
+   const top=rows.filter(r=>['1st','2nd','3rd'].includes(r.pos)).sort((a,b)=>b.got-a.got);
+   show(`<style>${CSS}@page{size:A4 landscape;margin:8mm 8mm 12mm;@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:10px}}</style>${missing?`<p class="noprint">⚠ ${missing} marks are not entered yet.</p>`:''}<div class="rs"><table class="grid-t"><thead><tr class="top"><th colspan="${n}">${heading}</th></tr>
+   <tr><th rowspan="2">Roll No.</th><th colspan="2">Subjects</th>${P.map(p=>`<th>${esc(p.s)}</th>`).join('')}${['Total Marks','Total Obt. Marks','%age','Pass/ Fail','Grade','Position'].map(h=>`<th rowspan="4">${h}</th>`).join('')}</tr>
+   <tr><th colspan="2">Subject Teacher Name</th>${P.map(p=>`<th>${esc(p.teacher||'')}</th>`).join('')}</tr><tr><th></th><th colspan="2">Total Marks</th>${P.map(p=>`<th>${p.total}</th>`).join('')}</tr>
+   <tr><th></th><th>Student Name</th><th>Father Name</th>${P.map(p=>`<th>${+(p.total*e.pass/100).toFixed(1)}</th>`).join('')}</tr></thead>
+   <tbody>${ordered(rows).map(r=>`<tr><td>${esc(r.s.roll)}</td><td class="nm">${esc(r.s.name)}</td><td class="nm">${esc(r.s.father)}</td>${r.subs.map(x=>`<td class="${x.v!=='-'&&x.pc<e.pass?'bad':''}">${esc(x.v)}</td>`).join('')}<td>${r.max}</td><td>${r.got}</td><td>${r.pc.toFixed(2)}</td><td class="${r.result==='Fail'?'bad':''}">${r.result.toUpperCase()}</td><td>${r.grade}</td><td>${r.pos==='-'?'----':r.pos}</td></tr>`).join('')}</tbody></table>
+   <div class="stats"><div style="text-align:center">${heading}</div><h4>TEACHER EVALUATION STATISTICS</h4><table>${[['Teacher Name',...stat.map(x=>x.p.teacher||'')],['Subject Name',...stat.map(x=>x.p.s)],['Total Marks',...stat.map(x=>x.p.total)],['Pass Students',...stat.map(x=>x.ok)],['Fail Students',...stat.map(x=>x.no)],['Absent Students',...stat.map(x=>x.ab)],['Pass %age',...stat.map(x=>x.rate)],['Mean Score',...stat.map(x=>x.mean)]].map(a=>tr(a)).join('')}</table>
+   <div style="display:flex;gap:8px;align-items:flex-start">${[['CLASS STATISTICS',tbl(['Item','Value'],[['No. of Total Students',rows.length],['No. of Pass Students',pass],['No. of Fail Students',rows.filter(r=>r.result==='Fail').length],['No. of Absent Students',absent],['No. of Appeared Students',app],['Result (%)',app?(pass/app*100).toFixed(2):'-']])],
+    ['EXAM RULES',tbl(['Rule'],[[`Passing marks: ${e.pass}% of each subject`],[`${e.allow+1} or more failed subjects = Grade F`],[`Overall below ${e.pass}% also fails`],['F graded students get no position'],['Only PASS students get a position; equal marks share it']])],
+    ['GRADING RULE',tbl(['Grade','From'],[['A+','80%'],['A','70%'],['B','60%'],['C','50%'],['D','40%'],['F','0 to 39 %']])],
+    ['GRADE-WISE EVALUATION',tbl(['Grade','Students'],[...['A+','A','B','C','D','F'].map(g=>[g,rows.filter(r=>r.grade===g).length]),['Total',rows.length]])]].map(([t,h])=>`<div style="flex:1"><h4>${t}</h4>${h}</div>`).join('')}</div>
+   <h4>POSITION HOLDERS</h4>${tbl(['Position','Student Name','Father Name','Obt. Marks','Total Marks','%age','Grade'],top.map(r=>[r.pos,r.s.name,r.s.father,r.got,r.max,r.pc.toFixed(2),r.grade]))}${sign('Prepared by','Checked by','Principal')}</div></div>`,true);paint()});
   on('#cd',async()=>{const{rows,missing}=await results(e);if(missing&&!confirm(`${missing} marks are missing. Continue?`))return;
-   const top=Math.max(0,...rows.filter(r=>r.result==='Pass').map(r=>r.pc)).toFixed(2);
-   const pics=await Promise.all(rows.map(r=>getDoc(doc(db,'studentPhotos',encodeURIComponent(r.s.adm).replace(/\./g,'%2E'))).then(d=>d.data()?.data,()=>'')));
-   const lh=m.querySelector('#lh').checked,mm=Math.min(80,Math.max(0,+m.querySelector('#mm').value||0));
-   show(`<style>${CSS}${lh?`@page{margin:0}.rc.lh{padding-top:${mm}mm;padding-bottom:${mm}mm}`:''}</style>`+rows.map((r,i)=>`<div class="rc${lh?' lh':''}"><div class="rh">${logo()}<div><h2>${esc(S.name)}</h2><small>Rahim Yar Khan, Labour Colony, Hussain Abad</small><small>Contact: 0685953318 &nbsp; Email: wws_rykg@yahoo.com</small></div>${logo2()}</div>
-   <div class="band">RESULT CARD – ${esc(title.toUpperCase())}</div>
-   ${pics[i]?.startsWith('data:image/')?`<img class="photo" src="${esc(pics[i])}" alt="">`:''}<div class="info">${[["Student's Name",r.s.name],["Father's Name",r.s.father],['Roll No',r.s.roll],['Class',e.cls+' '+e.sec],['Class Teacher',e.incharge],['No. of Students',rows.length],['First Position %',top+'%']].map(([k,v])=>`<span>${k}: <b>${esc(v)}</b></span>`).join('')}</div>
-   <table><tr>${['Sr.','Subject','Total','Obtained','%','Result','Grade'].map(h=>`<th>${h}</th>`).join('')}</tr>${r.subs.map((x,j)=>{const none=x.v==='-',ok=x.pc>=e.pass;return`<tr><td>${j+1}</td><td>${esc(x.s)}</td><td>${x.total}</td><td>${esc(x.v)}</td><td>${none?'-':x.pc.toFixed(1)}</td><td class="${none||ok?'':'bad'}">${none?'-':ok?'Pass':'Fail'}</td><td>${none?'-':ok?grade(x.pc):'F'}</td></tr>`}).join('')}</table>
-   <div class="tiles">${[['Marks',r.got+' / '+r.max],['Percentage',r.pc.toFixed(2)+'%'],['Grade',r.grade],['Position',r.pos],['Result',r.result]].map(([k,v])=>`<div>${k}<b>${esc(v)}</b></div>`).join('')}</div>
-   <p><b>Teacher's Remarks:</b> ${REMARK[r.grade]||''}</p>${sign('Class Teacher','Exam Incharge','Principal')}</div>`).join(''));paint()});
+   const top=Math.max(0,...rows.filter(r=>r.result==='Pass').map(r=>r.pc)).toFixed(2),val=id=>Math.min(80,Math.max(0,+m.querySelector(id).value||0));
+   const lh=m.querySelector('#lh').checked,space=lh?val('#mm'):0;
+   const pics=m.querySelector('#ph').checked?await Promise.all(rows.map(r=>getDoc(doc(db,'studentPhotos',idOf(r.s.adm))).then(d=>d.data()?.data,()=>''))):[];
+   const line=(a,b,c,d)=>`<tr><td>${a}</td><td ${c?'':'colspan="3"'}>${esc(b)}</td>${c?`<td>${c}</td><td>${esc(d)}</td>`:''}</tr>`;
+   const td=(v,c='')=>`<td class="${c}">${esc(v)}</td>`;
+   show(`<style>${CSS}@page{size:A4 portrait;margin:0}.rc{padding-top:${space||10}mm;padding-bottom:${space+val('#sg')}mm}</style>`+rows.map((r,i)=>`<div class="rc${lh?' lh':''}"><div class="rh">${logo()}<div><div class="school"><h2>${esc(S.name)}</h2>Rahim Yar Khan<br>Labour Colony, Hussain Abad<br>Contact: 0685953318 &nbsp; Email: wws_rykg@yahoo.com</div><h3>${esc(e.name.toUpperCase())} EXAMINATION - SESSION ${esc(e.session)}</h3></div>${logo2()}</div>
+   ${pics[i]?.startsWith('data:image/')?`<img src="${esc(pics[i])}" alt="" style="align-self:flex-end;width:70px;height:88px">`:''}
+   <table class="info">${line("STUDENT'S NAME:",r.s.name)}${line("FATHER'S NAME:",r.s.father)}${line('ROLL NO.:',r.s.roll,'CLASS:',e.cls+(e.sec==='A'?'':' '+e.sec))}${line('POSITION IN CLASS:',r.pos,'FIRST POSITION HOLDER PERCENTAGE:',top+'%')}${line('NO. OF STUDENTS IN CLASS:',rows.length,'CLASS TEACHER:',e.incharge)}</table>
+   <h3 class="pt">Progress in Subjects</h3><table class="m"><tr>${['Sr. No.','Subjects','Total Marks','Obtaining Marks','Subject Percentage','Subject Result','Subject Grade'].map(h=>`<th>${h}</th>`).join('')}</tr>${r.subs.map((x,j)=>{const none=x.v==='-',ab=x.v==='A',ok=x.pc>=e.pass,c=none||(!ab&&ok)?'':'bad';return`<tr>${td(j+1)}${td(x.s)}${td(x.total)}${td(ab?'Absent':x.v,c)}${td(none||ab?'-':x.pc.toFixed(2)+'%',c)}${td(none?'-':ab?'ABSENT':ok?'PASS':'FAIL',c||(none?'':'ok'))}${td(none||ab?'-':ok?grade(x.pc):'F')}</tr>`}).join('')}
+   <tr>${`<td colspan="2">Over All Result Status</td>`}${td(r.max)}${td(r.got)}${td(r.pc.toFixed(2)+'%')}${td(r.result,r.result==='Pass'?'ok':'bad')}${td(r.grade)}</tr><tr><td colspan="3">Teacher's Remarks</td><td colspan="4">${REMARK[r.grade]||''}</td></tr></table>
+   <div class="sign"><span>Class Teacher</span><span>Principal</span></div></div>`).join(''));paint()});
   on('#pm',()=>promotion(e));
   on('#ed',()=>edit(e));
   on('#lk',async()=>{await setDoc(doc(db,'exams',e.id),{locked:!e.locked},{merge:true});e.locked=!e.locked;say(e.locked?'Result locked':'Unlocked');actions(e)});
@@ -136,9 +154,9 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  }
  function edit(e){
   const b=m.querySelector('#res');
-  b.innerHTML=`<form><h3>${esc(`${e.name} – ${e.cls} ${e.sec}`)}</h3><label>Class teacher <input id="in" value="${esc(e.incharge)}"></label> <label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label> <label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label><p>One paper per line: Subject, total marks, date, time</p><textarea id="pp" rows="14" style="width:100%">${esc(e.papers.map(p=>[p.s,p.total,p.date,p.time].join(', ')).join('\n'))}</textarea><button class="go">Save setup</button></form>`;
+  b.innerHTML=`<form><h3>${esc(`${e.name} – ${e.cls} ${e.sec}`)}</h3><label>Class teacher <input id="in" value="${esc(e.incharge)}"></label> <label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label> <label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label><p>One paper per line: Subject, total marks, date, time, subject teacher</p><textarea id="pp" rows="14" style="width:100%">${esc(e.papers.map(p=>[p.s,p.total,p.date,p.time,p.teacher||''].join(', ')).join('\n'))}</textarea><button class="go">Save setup</button></form>`;
   b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const v=id=>b.querySelector(id).value;
-   const papers=v('#pp').split('\n').filter(l=>l.trim()).map(l=>{const[s,total,date='',time='']=l.split(',').map(x=>x.trim());return{s,total:+total,date,time}});
+   const papers=v('#pp').split('\n').filter(l=>l.trim()).map(l=>{const[s,total,date='',time='',teacher='']=l.split(',').map(x=>x.trim());return{s,total:+total,date,time,teacher}});
    if(!papers.length||papers.some(p=>!SUBJECTS.includes(p.s)||!(p.total>0)))return say('Check subject spellings and total marks');
    const d={incharge:v('#in').trim(),pass:+v('#pa'),allow:+v('#al'),papers};
    try{await setDoc(doc(db,'exams',e.id),d,{merge:true});Object.assign(e,d);say('Saved')}catch(x){fail(x)}};
