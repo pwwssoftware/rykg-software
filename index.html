@@ -32,6 +32,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script type="module">
 import {students} from "./students.js";
+import {staff} from "./staff.js";
 import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -68,7 +69,7 @@ const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me
 
 function render(){
  dir();const admin=me.role==='admin';
- const nav=[['home','Dashboard'],...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
+ const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
  app.innerHTML=`<header>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${esc(n)}</button>`).join('')}</nav><main></main>`;
  $('#out').onclick=()=>{page='home';signOut(auth)};
@@ -80,6 +81,7 @@ function render(){
   m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{page=b.dataset.g;render()});
  }else if(page==='users'&&admin)users(m).catch(fail);
  else if(page==='students'&&visible().some(x=>x.id==='students'))students(m,{db,S,me,esc,say,fail}).catch(fail);
+ else if((page==='staff'&&visible().some(x=>x.id==='staff'))||page==='myprofile')staff(m,{db,me,esc,say,fail}).catch(fail);
  else if(page==='settings'&&admin)settings(m);
  else if(page==='tabman'&&admin)tabman(m);
  else m.innerHTML=`<div class="box">This section comes in a later phase.</div>`;
@@ -93,7 +95,7 @@ async function users(m){
  <label>Name<input id="un" required></label><label>Email<input id="ue" type="email" required dir="ltr"></label>
  <label>Temporary password (8+)<input id="up" minlength="8" required dir="ltr"></label>
  <label>Role<select id="ur">${opts('teacher')}</select></label><button class="go">Create user</button></form>
- <div class="box"><table><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td></tr>`).join('')}</table></div>`;
+ <div class="box"><table><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th><th>Employee ID</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td></tr>`).join('')}</table></div>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();
   // separate connection so the admin stays logged in
   const extra=initializeApp(config,'new'+Date.now());
@@ -102,6 +104,7 @@ async function users(m){
   catch(x){fail(x)}finally{await deleteApp(extra)}};
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});
+ m.querySelectorAll('[data-e]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.e),{emp:s.value.trim()}).then(()=>say('Saved')).catch(fail));
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const u=list.find(x=>x.id===b.dataset.a);updateDoc(doc(db,'users',u.id),{active:!u.active}).then(render).catch(fail)});
 }
 
