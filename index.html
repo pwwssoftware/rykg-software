@@ -1,14 +1,13 @@
 <!doctype html>
-<html lang="ur" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>اسکول مینجمنٹ سسٹم</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<title>School Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#12483f;--paper:#f3f6f5;--card:#fff;--text:#17211f;--line:#cbd8d4;--mark:#d99a22}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:16px/2.2 "Noto Nastaliq Urdu",serif}
-[dir=ltr] body{font:16px/1.6 "Noto Sans",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:16px/1.6 "Noto Sans",sans-serif}
 header{background:var(--ink);color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:4px solid var(--mark)}
 header h1{font-size:18px;margin:0;flex:1}header img{height:44px;width:44px;object-fit:contain;background:#fff;border-radius:50%}
 nav{display:flex;gap:4px;overflow-x:auto;padding:8px 12px 0;border-bottom:2px solid var(--ink)}
@@ -27,97 +26,86 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 </style>
 </head>
 <body>
-<div id="app"><p style="text-align:center">لوڈ ہو رہا ہے…</p></div>
+<div id="app"><p style="text-align:center">Loading…</p></div>
 <div id="msg" role="status"></div>
 <script type="module">
 import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// ▼▼ یہاں اپنے فائربیس پروجیکٹ کی ترتیب چسپاں کریں ▼▼
-const config = {
-  apiKey: "AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",
-  authDomain: "softwarryk.firebaseapp.com",
-  projectId: "softwarryk",
-  storageBucket: "softwarryk.firebasestorage.app",
-  messagingSenderId: "1090740832791",
-  appId: "1:1090740832791:web:d8005539680cb15e2c2a52"
-};// ▲▲
+// Firebase project settings
+const config={apiKey:"AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",authDomain:"softwarryk.firebaseapp.com",projectId:"softwarryk",storageBucket:"softwarryk.firebasestorage.app",messagingSenderId:"1090740832791",appId:"1:1090740832791:web:d8005539680cb15e2c2a52"};
 
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const say=m=>{const e=$('#msg');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',4000)};
-let lang='ur';try{lang=localStorage.getItem('lang')||'ur'}catch{}
+const lang='en';
 const t=(u,e)=>lang==='ur'?u:e;
-const ROLES={admin:['ایڈمن','Admin'],exam:['امتحانی برانچ','Exam branch'],timetable:['ٹائم ٹیبل انچارج','Timetable in-charge'],office:['دفتر','Office'],classteacher:['کلاس ٹیچر','Class teacher'],teacher:['سبجیکٹ ٹیچر','Subject teacher']};
-const rn=r=>t(...(ROLES[r]||[r,r]));
+const ROLES={admin:['','Admin'],exam:['','Exam branch'],timetable:['','Timetable in-charge'],office:['','Office'],classteacher:['','Class teacher'],teacher:['','Subject teacher']};
+const rn=r=>(ROLES[r]||[r,r])[1];
 const tab=(id,n,e,...roles)=>({id,n,e,roles,on:true});
-const DEF={name:'ورکرز ویلفیئر ہائر سیکنڈری سکول (گرلز)، رحیم یار خان',year:'2026-27',logo:'',
+const DEF={name:'Workers Welfare Higher Secondary School (Girls), Rahim Yar Khan',year:'2026-27',logo:'',
 classes:['Pre-KG','KG','1','2','3','4','5','6','7','8','9','10','1st Year','2nd Year'].map(n=>({name:n,sections:'A'})),
-tabs:[tab('students','طالبات','Students','office','classteacher'),tab('staff','اسٹاف','Staff','office'),tab('tests','ٹیسٹ','Tests','exam','classteacher','teacher'),tab('exams','امتحانات','Exams','exam'),tab('timetable','ٹائم ٹیبل','Timetable','timetable'),tab('fees','فیس و ٹرانسپورٹ','Fees & transport','office'),tab('bus','بس سروس','Bus service','office'),tab('letters','خط و کتابت','Letters','office'),tab('messages','پیغامات','Messages','office'),tab('website','ویب سائٹ','Website')]};
+tabs:[tab('students','','Students','office','classteacher'),tab('staff','','Staff','office'),tab('tests','','Tests','exam','classteacher','teacher'),tab('exams','','Exams','exam'),tab('timetable','','Timetable','timetable'),tab('fees','','Fees & transport','office'),tab('bus','','Bus service','office'),tab('letters','','Letters','office'),tab('messages','','Messages','office'),tab('website','','Website')]};
 
 let S=structuredClone(DEF), me, page='home', auth, db;
 const dir=()=>{document.documentElement.dir=lang==='ur'?'rtl':'ltr';document.documentElement.lang=lang};
-const fail=e=>{console.error(e);say(t('کام نہیں ہو سکا: ','Failed: ')+(e.code||e.message))};
-const save=async()=>{await setDoc(doc(db,'settings','school'),S);say(t('محفوظ ہو گیا','Saved'))};
+const fail=e=>{console.error(e);say('Failed: '+(e.code||e.message))};
+const save=async()=>{await setDoc(doc(db,'settings','school'),S);say('Saved')};
 
 function login(){
- dir();app.innerHTML=`<form class="box login"><h2>${t('اسکول مینجمنٹ سسٹم','School management system')}</h2>
- <label>${t('ای میل','Email')}<input id="em" type="email" required dir="ltr"></label>
- <label>${t('پاس ورڈ','Password')}<input id="pw" type="password" required dir="ltr"></label>
- <button class="go">${t('لاگ اِن','Log in')}</button> <button type="button" id="fp">${t('پاس ورڈ بھول گئے','Forgot password')}</button>
- <button type="button" id="lg">${t('English','اردو')}</button></form>`;
+ dir();app.innerHTML=`<form class="box login"><h2>School management system</h2>
+ <label>Email<input id="em" type="email" required dir="ltr"></label>
+ <label>Password<input id="pw" type="password" required dir="ltr"></label>
+ <button class="go">Log in</button> <button type="button" id="fp">Forgot password</button></form>`;
  $('form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(auth,$('#em').value,$('#pw').value).catch(fail)};
- $('#fp').onclick=()=>$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say(t('ای میل بھیج دی گئی','Email sent'))).catch(fail):say(t('پہلے ای میل لکھیں','Enter your email first'));
- $('#lg').onclick=()=>{toggle();login()};
+ $('#fp').onclick=()=>$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
-const toggle=()=>{lang=lang==='ur'?'en':'ur';try{localStorage.setItem('lang',lang)}catch{}};
 const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me.role)));
 
 function render(){
  dir();const admin=me.role==='admin';
- const nav=[['home',t('ڈیش بورڈ','Dashboard')],...visible().map(x=>[x.id,t(x.n,x.e)]),...(admin?[['users',t('صارفین','Users')],['settings',t('ترتیبات','Settings')],['tabman',t('ٹیب مینیجر','Tab manager')]]:[])];
- app.innerHTML=`<header>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="lg">${t('English','اردو')}</button><button id="out">${t('لاگ آؤٹ','Log out')}</button></header>
+ const nav=[['home','Dashboard'],...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
+ app.innerHTML=`<header>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${esc(n)}</button>`).join('')}</nav><main></main>`;
  $('#out').onclick=()=>{page='home';signOut(auth)};
- $('#lg').onclick=()=>{toggle();render()};
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=b.dataset.p;render()});
  const m=$('main');
  if(page==='home'){
-  m.innerHTML=`<div class="stats"><div><b>${S.classes.length}</b>${t('کلاسیں','Classes')}</div><div><b>${visible().length}</b>${t('آپ کے شعبے','Your sections')}</div><div><b>${esc(S.year)}</b>${t('تعلیمی سال','Session')}</div></div>
-  <div class="grid">${visible().map(x=>`<button data-g="${esc(x.id)}">${esc(t(x.n,x.e))}</button>`).join('')}</div>`;
+  m.innerHTML=`<div class="stats"><div><b>${S.classes.length}</b>Classes</div><div><b>${visible().length}</b>Your sections</div><div><b>${esc(S.year)}</b>Session</div></div>
+  <div class="grid">${visible().map(x=>`<button data-g="${esc(x.id)}">${esc(x.e)}</button>`).join('')}</div>`;
   m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{page=b.dataset.g;render()});
  }else if(page==='users'&&admin)users(m).catch(fail);
  else if(page==='settings'&&admin)settings(m);
  else if(page==='tabman'&&admin)tabman(m);
- else m.innerHTML=`<div class="box">${t('یہ شعبہ اگلے مراحل میں بنے گا۔','This section comes in a later phase.')}</div>`;
+ else m.innerHTML=`<div class="box">This section comes in a later phase.</div>`;
 }
 
 async function users(m){
  const list=(await getDocs(collection(db,'users'))).docs.map(d=>({id:d.id,...d.data()}));
  if(page!=='users')return;
  const opts=sel=>Object.keys(ROLES).map(r=>`<option value="${r}" ${r===sel?'selected':''}>${rn(r)}</option>`).join('');
- m.innerHTML=`<form class="box"><h3>${t('نیا صارف','New user')}</h3>
- <label>${t('نام','Name')}<input id="un" required></label><label>${t('ای میل','Email')}<input id="ue" type="email" required dir="ltr"></label>
- <label>${t('عارضی پاس ورڈ (کم از کم 8 حروف)','Temporary password (8+)')}<input id="up" minlength="8" required dir="ltr"></label>
- <label>${t('عہدہ','Role')}<select id="ur">${opts('teacher')}</select></label><button class="go">${t('صارف بنائیں','Create user')}</button></form>
- <div class="box"><table><tr><th>${t('نام','Name')}</th><th>${t('عہدہ','Role')}</th><th>${t('اکاؤنٹ','Account')}</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?t('بند کریں','Disable'):t('بحال کریں','Enable')}</button></td></tr>`).join('')}</table></div>`;
+ m.innerHTML=`<form class="box"><h3>New user</h3>
+ <label>Name<input id="un" required></label><label>Email<input id="ue" type="email" required dir="ltr"></label>
+ <label>Temporary password (8+)<input id="up" minlength="8" required dir="ltr"></label>
+ <label>Role<select id="ur">${opts('teacher')}</select></label><button class="go">Create user</button></form>
+ <div class="box"><table><tr><th>Name</th><th>Role</th><th>Account</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button></td></tr>`).join('')}</table></div>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();
-  // الگ کنکشن، تاکہ ایڈمن لاگ آؤٹ نہ ہو
+  // separate connection so the admin stays logged in
   const extra=initializeApp(config,'new'+Date.now());
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
-   await setDoc(doc(db,'users',c.user.uid),{name:$('#un').value,email,role:$('#ur').value,active:true});say(t('صارف بن گیا','User created'));render()}
+   await setDoc(doc(db,'users',c.user.uid),{name:$('#un').value,email,role:$('#ur').value,active:true});say('User created');render()}
   catch(x){fail(x)}finally{await deleteApp(extra)}};
- m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>say(t('محفوظ ہو گیا','Saved'))).catch(fail));
+ m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>say('Saved')).catch(fail));
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const u=list.find(x=>x.id===b.dataset.a);updateDoc(doc(db,'users',u.id),{active:!u.active}).then(render).catch(fail)});
 }
 
 function settings(m){
- m.innerHTML=`<form class="box"><label>${t('اسکول کا نام','School name')}<input id="sn" value="${esc(S.name)}" required></label>
- <label>${t('تعلیمی سال','Session')}<input id="sy" value="${esc(S.year)}" dir="ltr"></label>
- <label>${t('لوگو','Logo')}<input id="sl" type="file" accept="image/*"></label>
- <label>${t('ہر سطر: کلاس: سیکشن','Each line: class: sections')}<textarea id="sc" rows="14" dir="ltr">${esc(S.classes.map(c=>c.name+': '+c.sections).join('\n'))}</textarea></label>
- <button class="go">${t('محفوظ کریں','Save')}</button></form>`;
+ m.innerHTML=`<form class="box"><label>School name<input id="sn" value="${esc(S.name)}" required></label>
+ <label>Session<input id="sy" value="${esc(S.year)}" dir="ltr"></label>
+ <label>Logo<input id="sl" type="file" accept="image/*"></label>
+ <label>Each line: class: sections<textarea id="sc" rows="14" dir="ltr">${esc(S.classes.map(c=>c.name+': '+c.sections).join('\n'))}</textarea></label>
+ <button class="go">Save</button></form>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();try{
   S.name=$('#sn').value;S.year=$('#sy').value;
   S.classes=$('#sc').value.split('\n').filter(l=>l.trim()).map(l=>{const[n,...r]=l.split(':');return{name:n.trim(),sections:r.join(':').trim()}});
@@ -127,10 +115,10 @@ function settings(m){
 }
 
 function tabman(m){
- m.innerHTML=`<div class="box"><table>${S.tabs.map((x,i)=>`<tr><td><input data-n="${i}" value="${esc(t(x.n,x.e))}"><br><small>${x.roles.map(rn).join('، ')||rn('admin')}</small></td>
- <td><button data-up="${i}" aria-label="up">▲</button> <button data-h="${i}">${x.on?t('چھپائیں','Hide'):t('دکھائیں','Show')}</button></td></tr>`).join('')}</table></div>
- <form class="box"><h3>${t('نیا ٹیب','New tab')}</h3><label>${t('نام','Name')}<input id="tn" required></label>
- <label>${t('ایڈمن کے علاوہ کون دیکھے','Who else can see it')}<select id="tr"><option value="">—</option>${Object.keys(ROLES).slice(1).map(r=>`<option value="${r}">${rn(r)}</option>`).join('')}</select></label><button class="go">${t('ٹیب شامل کریں','Add tab')}</button></form>`;
+ m.innerHTML=`<div class="box"><table>${S.tabs.map((x,i)=>`<tr><td><input data-n="${i}" value="${esc(x.e)}"><br><small>${x.roles.map(rn).join(', ')||rn('admin')}</small></td>
+ <td><button data-up="${i}" aria-label="up">▲</button> <button data-h="${i}">${x.on?'Hide':'Show'}</button></td></tr>`).join('')}</table></div>
+ <form class="box"><h3>New tab</h3><label>Name<input id="tn" required></label>
+ <label>Who else can see it<select id="tr"><option value="">—</option>${Object.keys(ROLES).slice(1).map(r=>`<option value="${r}">${rn(r)}</option>`).join('')}</select></label><button class="go">Add tab</button></form>`;
  const done=()=>save().then(render).catch(fail);
  m.querySelectorAll('[data-n]').forEach(e=>e.onchange=()=>{if(e.value.trim()){S.tabs[e.dataset.n][lang==='ur'?'n':'e']=e.value.trim();done()}});
  m.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{const x=S.tabs[b.dataset.h];x.on=!x.on;done()});
@@ -138,18 +126,15 @@ function tabman(m){
  m.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#tn').value.trim(),r=$('#tr').value;if(n){S.tabs.push(tab('c'+Date.now(),n,n,...(r?[r]:[])));done()}};
 }
 
-if(config.apiKey==='PASTE'){dir();app.innerHTML='<div class="box login">پہلے index.html میں فائربیس کی ترتیب (config) چسپاں کریں۔ طریقہ ہدایات والی فائل میں ہے۔</div>'}
-else{
- const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
+const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
  onAuthStateChanged(auth,async u=>{try{
   if(!u)return login();
   const p=await getDoc(doc(db,'users',u.uid));
-  if(!p.exists()||!p.data().active){say(t('یہ اکاؤنٹ فعال نہیں','Account is not active'));return signOut(auth)}
+  if(!p.exists()||!p.data().active){say('Account is not active');return signOut(auth)}
   me={id:u.uid,...p.data()};
   const s=await getDoc(doc(db,'settings','school'));S={...structuredClone(DEF),...(s.data()||{})};
   render();
  }catch(e){fail(e);login()}});
-}
 </script>
 </body>
 </html>
