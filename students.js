@@ -45,11 +45,19 @@ export async function students(m,{db,S,me,esc,say,fail}){
  }
  const excel=(rows,name)=>{const ws=XLSX.utils.aoa_to_sheet([['Sr.',...fields.map(f=>f[1])],...rows.map((r,i)=>[i+1,...fields.map(f=>r[f[0]]||'')])]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Students');XLSX.writeFile(wb,name)};
 
+ // small passport-size JPEG, stored in Firestore (free plan)
+ async function putPhoto(adm,file){
+  const img=await createImageBitmap(file),c=document.createElement('canvas');c.width=240;c.height=300;
+  const k=Math.max(240/img.width,300/img.height),w=img.width*k,h=img.height*k;
+  c.getContext('2d').drawImage(img,(240-w)/2,(300-h)/2,w,h);
+  const b=writeBatch(db);b.set(doc(db,'studentPhotos',idOf(adm)),{data:c.toDataURL('image/jpeg',0.8)});await b.commit();
+ }
+
  function list(){
   m.innerHTML=`<div class="box noprint"><input id="q" placeholder="Search name, father, admission or roll no">
   <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
   <select id="fq">${opts(CHOICES.quota,'','All quotas')}</select> <select id="ft">${opts(CHOICES.transport,'','Transport: all')}</select> <select id="fx">${opts(CHOICES.status,'Active','All statuses')}</select>
-  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> ':''}<button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p></div><div class="box" id="res"></div>`;
+  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p></div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);let shown=[];
   const draw=()=>{
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
@@ -61,7 +69,12 @@ export async function students(m,{db,S,me,esc,say,fail}){
   m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=draw);m.querySelectorAll('select').forEach(e=>e.onchange=draw);
   $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=()=>print();
   $('#re').onclick=()=>{cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
-  if(staff){$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail)}
+  if(staff){$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail);
+   $('#ph').onchange=async e=>{const files=[...e.target.files],missed=[];let n=0;
+    for(const f of files){const name=norm(f.name.replace(/\.[^.]+$/,'')),r=cache.find(x=>norm(x.adm)===name);
+     if(!r){missed.push(f.name);continue}
+     try{await putPhoto(r.adm,f);say(`Uploaded ${++n} of ${files.length}`)}catch(x){missed.push(f.name);console.error(x)}}
+    alert(`${n} photos saved.`+(missed.length?` Not saved: ${missed.slice(0,30).join(', ')}`:''))}}
   draw();
  }
 
@@ -86,9 +99,12 @@ export async function students(m,{db,S,me,esc,say,fail}){
  }
 
  function profile(r){
-  m.innerHTML=`<div class="box"><h3>${esc(r.name)}</h3><table>${fields.map(([k,l])=>`<tr><th>${l}</th><td>${esc(r[k]||'-')}</td></tr>`).join('')}</table><p class="noprint"><button id="bk">Back</button> ${staff?'<button class="go" id="ed">Edit</button> ':''}<button id="pr">Print / PDF</button></p></div>`;
+  m.innerHTML=`<div class="box"><h3>${esc(r.name)}</h3><img id="pic" alt="Student photo" width="120" height="150" hidden>${staff?'<p class="noprint"><label>Add / change photo <input type="file" id="one" accept="image/*"></label></p>':''}<table>${fields.map(([k,l])=>`<tr><th>${l}</th><td>${esc(r[k]||'-')}</td></tr>`).join('')}</table><p class="noprint"><button id="bk">Back</button> ${staff?'<button class="go" id="ed">Edit</button> ':''}<button id="pr">Print / PDF</button></p></div>`;
   m.querySelector('#bk').onclick=list;m.querySelector('#pr').onclick=()=>print();
-  if(staff)m.querySelector('#ed').onclick=()=>form(r);
+  const pic=m.querySelector('#pic');
+  getDoc(doc(db,'studentPhotos',idOf(r.adm))).then(d=>{if(d.exists()&&d.data().data.startsWith('data:image/')){pic.src=d.data().data;pic.hidden=false}}).catch(()=>{});
+  if(staff){m.querySelector('#ed').onclick=()=>form(r);
+   m.querySelector('#one').onchange=e=>putPhoto(r.adm,e.target.files[0]).then(()=>{say('Photo saved');profile(r)}).catch(fail)}
  }
 
  function form(r){
