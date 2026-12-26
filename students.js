@@ -1,0 +1,107 @@
+import {doc,getDoc,getDocs,collection,query,where,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// key, column heading, required(1), private(1 = admin/office only)
+const F=[['cls','Class',1],['sec','Section',1],['adm','Admission / Enrollment No',1],['roll','Roll No'],['doa','Date of Admission'],['status','Student Status'],['name','Student Name',1],['father','Father Name',1],['bform','Student B-Form No.'],['dob','Date of Birth'],['gender','Gender'],['quota','Admission Quota',1],['worker','Worker Name'],['cnic','Worker CNIC',0,1],['relation','Relationship to Student (Father / Mother)'],['factory','Factory Name'],['phone','Father Contact No (WhatsApp)'],['address','Student Address'],['transport','Availing PWWF Transport (Yes/No)'],['route','Bus Route'],['stop','Bus Stop'],['medical','Medical Issue (Yes/No)'],['details','Medical Details',0,1]];
+const CHOICES={status:['Active','Left'],gender:['Female','Male'],quota:['Worker','Employee','Private'],relation:['Father','Mother'],transport:['No','Yes'],medical:['No','Yes']};
+const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const idOf=a=>encodeURIComponent(a).replace(/\./g,'%2E');
+let cache=null, owner='';
+
+export async function students(m,{db,S,me,esc,say,fail}){
+ const staff=['admin','office'].includes(me.role);
+ if(!staff&&!(me.role==='classteacher'&&me.cls)){m.innerHTML='<div class="box">No class has been assigned to you. Ask the admin.</div>';return}
+ if(!cache||owner!==me.id){
+  m.innerHTML='<div class="box">Loading students…</div>';
+  const ref=collection(db,'students');
+  const snap=await getDocs(staff?ref:query(ref,where('cls','==',me.cls),where('sec','==',me.sec)));
+  const priv={};
+  if(staff)(await getDocs(collection(db,'studentPrivate'))).forEach(d=>priv[d.id]=d.data());
+  cache=snap.docs.map(d=>({...d.data(),...priv[d.id]}));owner=me.id;
+ }
+ const fields=F.filter(f=>staff||!f[3]);
+ const secs=c=>(S.classes.find(x=>x.name===c)?.sections||'').split(',').map(s=>s.trim()).filter(Boolean);
+ const opts=(a,v,first)=>(first?`<option value="">${first}</option>`:'')+a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+
+ // returns a clean record, or an error message
+ function check(r){
+  for(const[k,label,req]of F){r[k]=String(r[k]??'').trim();if(req&&!r[k])return label+' is missing'}
+  const c=S.classes.find(x=>norm(x.name)===norm(r.cls));if(!c)return 'Unknown class: '+r.cls;r.cls=c.name;
+  const s=secs(c.name).find(x=>norm(x)===norm(r.sec));if(!s)return 'Unknown section: '+r.sec;r.sec=s;
+  for(const k in CHOICES){if(!r[k])continue;const v=CHOICES[k].find(x=>norm(x)===norm(r[k]));if(!v)return `${F.find(f=>f[0]===k)[1]}: "${r[k]}" is not allowed`;r[k]=v}
+  return r;
+ }
+ async function save(rows){
+  const known=new Set(cache.map(x=>x.adm));
+  for(let i=0;i<rows.length;i+=200){
+   const b=writeBatch(db),part=rows.slice(i,i+200);
+   for(const r of part){
+    const pub={},pri={};F.forEach(([k,,,p])=>{if(k in r)(p?pri:pub)[k]=r[k]});
+    b.set(doc(db,'students',idOf(r.adm)),pub,{merge:true});
+    if(Object.keys(pri).length)b.set(doc(db,'studentPrivate',idOf(r.adm)),pri,{merge:true});
+   }
+   await b.commit();
+   part.forEach(r=>known.has(r.adm)?Object.assign(cache.find(x=>x.adm===r.adm),r):cache.push({...r}));
+  }
+ }
+ const excel=(rows,name)=>{const ws=XLSX.utils.aoa_to_sheet([['Sr.',...fields.map(f=>f[1])],...rows.map((r,i)=>[i+1,...fields.map(f=>r[f[0]]||'')])]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Students');XLSX.writeFile(wb,name)};
+
+ function list(){
+  m.innerHTML=`<div class="box noprint"><input id="q" placeholder="Search name, father, admission or roll no">
+  <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
+  <select id="fq">${opts(CHOICES.quota,'','All quotas')}</select> <select id="ft">${opts(CHOICES.transport,'','Transport: all')}</select> <select id="fx">${opts(CHOICES.status,'Active','All statuses')}</select>
+  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> ':''}<button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p></div><div class="box" id="res"></div>`;
+  const $=s=>m.querySelector(s);let shown=[];
+  const draw=()=>{
+   const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
+   shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
+    .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.adm.localeCompare(b.adm,undefined,{numeric:true}));
+   $('#res').innerHTML=`<p>${shown.length} students</p><table><tr><th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th><th>Class</th><th>Quota</th></tr>${shown.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.adm)}</td><td><button data-v="${esc(r.adm)}">${esc(r.name)}</button></td><td>${esc(r.father)}</td><td>${esc(r.cls)}-${esc(r.sec)}</td><td>${esc(r.quota)}</td></tr>`).join('')}</table>`;
+   $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
+  };
+  m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=draw);m.querySelectorAll('select').forEach(e=>e.onchange=draw);
+  $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=()=>print();
+  $('#re').onclick=()=>{cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
+  if(staff){$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail)}
+  draw();
+ }
+
+ async function preview(file){
+  const wb=XLSX.read(await file.arrayBuffer()),data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+  const good=[],bad=[],seen=new Set();
+  data.forEach((row,i)=>{
+   const r={};
+   for(const[h,v]of Object.entries(row)){const f=F.find(f=>norm(f[1])===norm(h));if(!f)continue;
+    let x=v;if(typeof v==='number'&&['doa','dob'].includes(f[0]))x=XLSX.SSF.format('dd-mm-yyyy',v);
+    if(f[0]==='phone'&&/^3\d{9}$/.test(String(v)))x='0'+v;r[f[0]]=x}
+   const c=check(r);
+   if(typeof c==='string')bad.push(`Row ${i+2}: ${c}`);
+   else if(seen.has(c.adm))bad.push(`Row ${i+2}: admission no ${c.adm} is repeated`);
+   else{seen.add(c.adm);for(const k in c)if(c[k]==='')delete c[k];
+    if(!cache.some(x=>x.adm===c.adm))c.status=c.status||'Active';good.push(c)}
+  });
+  const old=good.filter(r=>cache.some(x=>x.adm===r.adm)).length;
+  m.innerHTML=`<div class="box"><h3>Import preview</h3><p>${good.length-old} new, ${old} to update, ${bad.length} with errors (these will be skipped).</p><p>${bad.slice(0,50).map(esc).join('<br>')}</p><button class="go" id="ok" ${good.length?'':'disabled'}>Save ${good.length} students</button> <button id="no">Cancel</button></div>`;
+  m.querySelector('#no').onclick=list;
+  m.querySelector('#ok').onclick=async e=>{e.target.disabled=true;try{await save(good);say('Import complete');list()}catch(x){cache=null;fail(x)}};
+ }
+
+ function profile(r){
+  m.innerHTML=`<div class="box"><h3>${esc(r.name)}</h3><table>${fields.map(([k,l])=>`<tr><th>${l}</th><td>${esc(r[k]||'-')}</td></tr>`).join('')}</table><p class="noprint"><button id="bk">Back</button> ${staff?'<button class="go" id="ed">Edit</button> ':''}<button id="pr">Print / PDF</button></p></div>`;
+  m.querySelector('#bk').onclick=list;m.querySelector('#pr').onclick=()=>print();
+  if(staff)m.querySelector('#ed').onclick=()=>form(r);
+ }
+
+ function form(r){
+  const v=r||{status:'Active',gender:'Female'};
+  m.innerHTML=`<form class="box"><h3>${r?'Edit':'Add'} student</h3>${F.map(([k,l,req])=>{const c=k==='cls'?S.classes.map(x=>x.name):CHOICES[k];
+   return `<label>${l}${req?' *':''}${c?`<select name="${k}" ${req?'required':''}>${opts(c,v[k],'Select')}</select>`:`<input name="${k}" value="${esc(v[k]||'')}" ${req?'required':''} ${k==='adm'&&r?'readonly':''} ${k==='doa'||k==='dob'?'placeholder="dd-mm-yyyy"':''}>`}</label>`}).join('')}
+  <button class="go">Save</button> <button type="button" id="no">Cancel</button></form>`;
+  m.querySelector('#no').onclick=list;
+  m.querySelector('form').onsubmit=async e=>{e.preventDefault();
+   const c=check(Object.fromEntries(new FormData(e.target)));
+   if(typeof c==='string')return say(c);
+   if(!r){try{if((await getDoc(doc(db,'students',idOf(c.adm)))).exists())return say('This admission number already exists')}catch(x){return fail(x)}}
+   try{await save([c]);say('Saved');list()}catch(x){fail(x)}};
+ }
+ list();
+}
