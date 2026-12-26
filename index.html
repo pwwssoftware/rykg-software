@@ -119,6 +119,7 @@ function settings(m){
  m.innerHTML=`<form class="box"><label>School name<input id="sn" value="${esc(S.name)}" required></label>
  <label>Session<input id="sy" value="${esc(S.year)}" dir="ltr"></label>
  <label>Logo<input id="sl" type="file" accept="image/*"></label>
+ <label>Second logo<input id="sl2" type="file" accept="image/*"></label>
  <label>Each line: class: sections<textarea id="sc" rows="14" dir="ltr">${esc(S.classes.map(c=>c.name+': '+c.sections).join('\n'))}</textarea></label>
  <label>Subjects per class (optional), e.g. VI: Eng, Urdu, Math<textarea id="cs" rows="14">${esc(S.classSubjects||'')}</textarea></label>
  <button class="go">Save</button></form>`;
@@ -127,6 +128,8 @@ function settings(m){
   S.classes=$('#sc').value.split('\n').filter(l=>l.trim()).map(l=>{const[n,...r]=l.split(':');return{name:n.trim(),sections:r.join(':').trim()}});
   const f=$('#sl').files[0];
   if(f){const img=await createImageBitmap(f),k=200/Math.max(img.width,img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo=c.toDataURL('image/png')}
+  const f2=$('#sl2').files[0];
+  if(f2){const img=await createImageBitmap(f2),k=200/Math.max(img.width,img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo2=c.toDataURL('image/png')}
   await save();render()}catch(x){fail(x)}};
 }
 
