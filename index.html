@@ -35,15 +35,14 @@ import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPa
 import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // ▼▼ یہاں اپنے فائربیس پروجیکٹ کی ترتیب چسپاں کریں ▼▼
-const firebaseConfig = {
-    apiKey: "AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",
-    authDomain: "softwarryk.firebaseapp.com",
-    projectId: "softwarryk",
-    storageBucket: "softwarryk.firebasestorage.app",
-    messagingSenderId: "1090740832791",
-    appId: "1:1090740832791:web:d8005539680cb15e2c2a52"
-  };
-// ▲▲
+const config = {
+  apiKey: "AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",
+  authDomain: "softwarryk.firebaseapp.com",
+  projectId: "softwarryk",
+  storageBucket: "softwarryk.firebasestorage.app",
+  messagingSenderId: "1090740832791",
+  appId: "1:1090740832791:web:d8005539680cb15e2c2a52"
+};// ▲▲
 
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
