@@ -1,0 +1,71 @@
+import {doc,getDocs,collection,query,where,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+export const SUBJECTS=['Eng','Urdu','Math','G. Sci','Comp.','Isl (C)','Isl (E)','P.S','Geo & Hist.','Phy','Che','Bio','G.K','N.Q','T.Q','Health & Physical Edu.','Sociology','Statistics','Lib. Science','Education','Civics','Eco.','H.Eco','Agri','Electricity','Wood Works'];
+const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';
+
+export async function tests(m,{db,S,me,esc,say,fail}){
+ const boss=['admin','exam'].includes(me.role),ref=collection(db,'tests'),teach=me.teach||[];
+ if(!boss&&!teach.length){m.innerHTML='<div class="box">No subjects are assigned to you. Ask the admin.</div>';return}
+ m.innerHTML='<div class="box">Loading…</div>';
+ const snaps=boss?[await getDocs(ref)]:await Promise.all(teach.map(k=>{const[c,s,j]=k.split('|');return getDocs(query(ref,where('cls','==',c),where('sec','==',s),where('subject','==',j)))}));
+ const all=snaps.flatMap(s=>s.docs.map(d=>({id:d.id,...d.data()})));
+ const subjectsFor=c=>{const line=(S.classSubjects||'').split('\n').find(l=>l.split(':')[0].trim()===c);return line?line.slice(line.indexOf(':')+1).split(',').map(x=>x.trim()).filter(Boolean):SUBJECTS};
+ const slots=boss?S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).flatMap(s=>subjectsFor(c.name).map(j=>[c.name,s,j].join('|')))):teach;
+ const label=k=>k.split('|').join(' – ');
+ const opts=(a,first)=>`<option value="">${first}</option>`+a.map(x=>`<option value="${esc(x)}">${esc(label(x))}</option>`).join('');
+ const table=(head,rows)=>`<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
+ const show=(title,html)=>{const box=m.querySelector('#res');box.innerHTML=`<h3>${esc(S.name)}</h3><p>${esc(title)}</p>${html}<p class="noprint"><button id="pr">Print / PDF</button> <button id="xl">Export Excel</button></p>`;
+  box.querySelector('#pr').onclick=()=>print();box.querySelector('#xl').onclick=()=>XLSX.writeFile(XLSX.utils.table_to_book(box.querySelector('table'),{raw:true}),'report.xlsx')};
+
+ function home(){
+  const month=new Date().toLocaleDateString('en-CA').slice(0,7);
+  m.innerHTML=`<div class="box noprint"><label>New test <select id="slot">${opts(slots,'Select class, section, subject')}</select></label> <button class="go" id="new">Enter marks</button></div>
+  <div class="box noprint"><label>Month <input type="month" id="mon" value="${month}"></label> <button id="list">Tests</button> <button id="sum">Summary</button> <button id="weak">Weak students</button> <button id="prog">Student progress</button></div><div class="box" id="res"></div>`;
+  const $=s=>m.querySelector(s),inMonth=()=>all.filter(t=>t.date.startsWith($('#mon').value)).sort((a,b)=>b.date.localeCompare(a.date));
+  $('#new').onclick=()=>$('#slot').value?entry($('#slot').value).catch(fail):say('Select a class and subject');
+  const listing=()=>{const l=inMonth();$('#res').innerHTML=`<p>${l.length} tests</p>`+l.map(t=>`<p><button data-t="${esc(t.id)}">${esc(t.date)} · ${esc(label([t.cls,t.sec,t.subject].join('|')))} · ${esc(t.type)}</button></p>`).join('');
+   m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>sheet(all.find(t=>t.id===b.dataset.t)))};
+  $('#list').onclick=listing;
+  $('#sum').onclick=()=>show('Monthly summary '+$('#mon').value,table(['Class','Section','Subject','Type','Date','Average %','Pass %'],inMonth().map(t=>{const p=Object.values(t.marks).filter(x=>x.m!=='A').map(x=>x.m/t.total*100);return[t.cls,t.sec,t.subject,t.type,t.date,p.length?(p.reduce((a,b)=>a+b,0)/p.length).toFixed(1):'-',p.length?(p.filter(x=>x>=40).length/p.length*100).toFixed(0):'-']})));
+  const totals=list=>{const o={};list.forEach(t=>Object.entries(t.marks).forEach(([adm,x])=>{if(x.m==='A')return;const k=[t.cls,t.sec,t.subject,adm].join('|');o[k]??={t,x,got:0,max:0};o[k].got+=x.m;o[k].max+=t.total}));return Object.values(o)};
+  $('#weak').onclick=()=>show('Below 40% in '+$('#mon').value,table(['Class','Section','Subject','Roll','Name','%'],totals(inMonth()).filter(v=>v.got/v.max<0.4).map(v=>[v.t.cls,v.t.sec,v.t.subject,v.x.r,v.x.n,(v.got/v.max*100).toFixed(1)])));
+  $('#prog').onclick=()=>{const q=prompt('Admission number');if(!q)return;const l=all.filter(t=>t.marks[q.trim()]).sort((a,b)=>a.date.localeCompare(b.date));if(!l.length)return say('No tests found');
+   show('Progress: '+l[0].marks[q.trim()].n,table(['Date','Subject','Type','Marks','Total','%'],l.map(t=>{const x=t.marks[q.trim()];return[t.date,t.subject,t.type,x.m,t.total,x.m==='A'?'-':(x.m/t.total*100).toFixed(1)]})))};
+  listing();
+ }
+
+ function sheet(t){
+  const rows=Object.values(t.marks).sort((a,b)=>(+a.r||0)-(+b.r||0));
+  const ranked=rows.filter(x=>x.m!=='A').map(x=>x.m).sort((a,b)=>b-a);
+  show(`${label([t.cls,t.sec,t.subject].join('|'))} | ${t.type} test | ${t.date} | ${t.topic} | Total ${t.total} | Teacher: ${t.byName}`,
+   table(['Roll','Name','Marks','%','Grade','Position','Result'],rows.map(x=>{if(x.m==='A')return[x.r,x.n,'Absent','-','-','-','Absent'];const p=x.m/t.total*100;return[x.r,x.n,x.m,p.toFixed(1),grade(p),ranked.indexOf(x.m)+1,p>=40?'Pass':'Fail']})));
+  const box=m.querySelector('#res p.noprint');
+  box.insertAdjacentHTML('beforeend',' <button id="ed">Edit</button> <button id="del">Delete</button>');
+  box.querySelector('#ed').onclick=()=>entry([t.cls,t.sec,t.subject].join('|'),t).catch(fail);
+  box.querySelector('#del').onclick=async()=>{if(!confirm('Delete this test?'))return;try{await deleteDoc(doc(db,'tests',t.id));all.splice(all.indexOf(t),1);home()}catch(x){fail(x)}};
+ }
+
+ async function entry(slot,t){
+  const[cls,sec,subject]=slot.split('|');
+  m.innerHTML='<div class="box">Loading students…</div>';
+  const snap=await getDocs(query(collection(db,'students'),where('cls','==',cls),where('sec','==',sec)));
+  const list=snap.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
+  m.innerHTML=`<form class="box"><h3>${esc(label(slot))}</h3>
+  <label>Test type<select id="ty"><option>Weekly</option><option ${t?.type==='Monthly'?'selected':''}>Monthly</option></select></label>
+  <label>Date<input type="date" id="dt" required value="${esc(t?.date||new Date().toLocaleDateString('en-CA'))}"></label>
+  <label>Topic<input id="tp" value="${esc(t?.topic||'')}"></label>
+  <label>Total marks<input type="number" id="tm" min="1" required value="${t?.total||''}"></label>
+  <p>Enter marks, or A for absent.</p><table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" required inputmode="decimal" value="${esc(t?.marks[s.adm]?.m??'')}"></td></tr>`).join('')}</table>
+  <p><button class="go" ${list.length?'':'disabled'}>Save test</button> <button type="button" id="no">Cancel</button></p></form>`;
+  m.querySelector('#no').onclick=home;
+  m.querySelector('form').onsubmit=async e=>{e.preventDefault();
+   const v=id=>m.querySelector(id).value,total=+v('#tm'),marks={};
+   for(const inp of m.querySelectorAll('[data-i]')){const s=list[inp.dataset.i],raw=inp.value.trim(),n=Number(raw),absent=raw.toUpperCase()==='A';
+    if(!absent&&!(raw!==''&&n>=0&&n<=total))return say(`Roll ${s.roll}: enter 0 to ${total}, or A`);
+    marks[s.adm]={n:s.name,r:s.roll||'',m:absent?'A':n}}
+   const data={cls,sec,subject,type:v('#ty'),date:v('#dt'),topic:v('#tp'),total,marks,by:t?.by||me.id,byName:t?.byName||me.name};
+   const r=t?doc(db,'tests',t.id):doc(ref);
+   try{await setDoc(r,data);t?Object.assign(t,data):all.push({id:r.id,...data});say('Test saved');home();m.querySelector('#res').innerHTML='';sheet(t||all.at(-1))}catch(x){fail(x)}};
+ }
+ home();
+}

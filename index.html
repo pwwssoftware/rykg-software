@@ -33,6 +33,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <script type="module">
 import {students} from "./students.js";
 import {staff} from "./staff.js";
+import {tests,SUBJECTS} from "./tests.js";
 import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -82,6 +83,7 @@ function render(){
  }else if(page==='users'&&admin)users(m).catch(fail);
  else if(page==='students'&&visible().some(x=>x.id==='students'))students(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='staff'&&visible().some(x=>x.id==='staff'))||page==='myprofile')staff(m,{db,me,esc,say,fail}).catch(fail);
+ else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);
  else if(page==='settings'&&admin)settings(m);
  else if(page==='tabman'&&admin)tabman(m);
  else m.innerHTML=`<div class="box">This section comes in a later phase.</div>`;
@@ -95,7 +97,7 @@ async function users(m){
  <label>Name<input id="un" required></label><label>Email<input id="ue" type="email" required dir="ltr"></label>
  <label>Temporary password (8+)<input id="up" minlength="8" required dir="ltr"></label>
  <label>Role<select id="ur">${opts('teacher')}</select></label><button class="go">Create user</button></form>
- <div class="box"><table><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th><th>Employee ID</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td></tr>`).join('')}</table></div>`;
+ <div class="box"><table><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><select data-s="${u.id}"><option value="">Class</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}">${esc(c.name+' - '+x)}</option>`)).join('')}</select><select data-j="${u.id}"><option value="">Add subject</option>${SUBJECTS.map(j=>`<option>${esc(j)}</option>`).join('')}</select>`:''}</td></tr>`).join('')}</table></div>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();
   // separate connection so the admin stays logged in
   const extra=initializeApp(config,'new'+Date.now());
@@ -105,6 +107,9 @@ async function users(m){
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});
  m.querySelectorAll('[data-e]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.e),{emp:s.value.trim()}).then(()=>say('Saved')).catch(fail));
+ const setTeach=(id,teach)=>updateDoc(doc(db,'users',id),{teach,sections:[...new Set(teach.map(k=>k.split('|').slice(0,2).join('|')))]}).then(()=>{say('Saved');render()}).catch(fail);
+ m.querySelectorAll('[data-j]').forEach(j=>j.onchange=()=>{const id=j.dataset.j,slot=m.querySelector(`[data-s="${id}"]`).value;if(!slot){j.value='';return say('Select the class first')}setTeach(id,[...new Set([...(list.find(x=>x.id===id).teach||[]),slot+'|'+j.value])])});
+ m.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>setTeach(b.dataset.x,list.find(x=>x.id===b.dataset.x).teach.filter(k=>k!==b.dataset.k)));
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const u=list.find(x=>x.id===b.dataset.a);updateDoc(doc(db,'users',u.id),{active:!u.active}).then(render).catch(fail)});
 }
 
@@ -113,9 +118,10 @@ function settings(m){
  <label>Session<input id="sy" value="${esc(S.year)}" dir="ltr"></label>
  <label>Logo<input id="sl" type="file" accept="image/*"></label>
  <label>Each line: class: sections<textarea id="sc" rows="14" dir="ltr">${esc(S.classes.map(c=>c.name+': '+c.sections).join('\n'))}</textarea></label>
+ <label>Subjects per class (optional), e.g. VI: Eng, Urdu, Math<textarea id="cs" rows="14">${esc(S.classSubjects||'')}</textarea></label>
  <button class="go">Save</button></form>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();try{
-  S.name=$('#sn').value;S.year=$('#sy').value;
+  S.classSubjects=$('#cs').value;S.name=$('#sn').value;S.year=$('#sy').value;
   S.classes=$('#sc').value.split('\n').filter(l=>l.trim()).map(l=>{const[n,...r]=l.split(':');return{name:n.trim(),sections:r.join(':').trim()}});
   const f=$('#sl').files[0];
   if(f){const img=await createImageBitmap(f),k=200/Math.max(img.width,img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo=c.toDataURL('image/png')}
