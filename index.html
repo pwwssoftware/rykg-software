@@ -33,20 +33,22 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <body>
 <div id="app"><p style="text-align:center">Loading…</p></div>
 <div id="msg" role="status"></div>
-<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script type="module">
-import {students} from "./students.js";
-import {staff} from "./staff.js";
-import {tests,SUBJECTS} from "./tests.js";
-import {exams} from "./exams.js";
-import {timetable} from "./timetable.js";
 import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection} from "./db.js";
 
 // Firebase project settings
 const config={apiKey:"AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",authDomain:"softwarryk.firebaseapp.com",projectId:"softwarryk",storageBucket:"softwarryk.firebasestorage.app",messagingSenderId:"1090740832791",appId:"1:1090740832791:web:d8005539680cb15e2c2a52"};
 
+const students=async(...a)=>(await import('./students.js')).students(...a);
+const staff=async(...a)=>(await import('./staff.js')).staff(...a);
+const tests=async(...a)=>(await import('./tests.js')).tests(...a);
+const exams=async(...a)=>(await import('./exams.js')).exams(...a);
+const timetable=async(...a)=>(await import('./timetable.js')).timetable(...a);
+import {clearCache} from './db.js';
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const say=m=>{const e=$('#msg');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',4000)};
@@ -89,8 +91,9 @@ const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me
 function render(){
  dir();const admin=me.role==='admin';
  const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...(me.teach?.length?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].includes(me.role)?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
- app.innerHTML=`<header>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="out">Log out</button></header>
+ app.innerHTML=`<header>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="rf">Refresh</button><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${esc(n)}</button>`).join('')}</nav><main></main>`;
+ $('#rf').onclick=()=>location.reload();
  $('#out').onclick=()=>{page='home';signOut(auth)};
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=b.dataset.p;render()});
  const m=$('main');
@@ -104,12 +107,13 @@ function render(){
  else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='exams'&&visible().some(x=>x.id==='exams'))||page==='marks')exams(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||page==='ttview')timetable(m,{db,me,esc,say,fail}).catch(fail);
- else if(page==='settings'&&admin)settings(m);
+ else if(page==='settings'&&admin){settings(m);import('./backup.js').then(x=>x.backup(m,{db,say,fail})).catch(fail)}
  else if(page==='tabman'&&admin)tabman(m);
  else m.innerHTML=`<div class="box">This section comes in a later phase.</div>`;
 }
 
 async function users(m){
+ const {SUBJECTS}=await import('./tests.js');
  const list=(await getDocs(collection(db,'users'))).docs.map(d=>({id:d.id,...d.data()}));
  if(page!=='users')return;
  const opts=sel=>Object.keys(ROLES).map(r=>`<option value="${r}" ${r===sel?'selected':''}>${rn(r)}</option>`).join('');
@@ -165,7 +169,7 @@ function tabman(m){
 }
 
 const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
- onAuthStateChanged(auth,async u=>{try{
+ onAuthStateChanged(auth,async u=>{clearCache();try{
   if(!u)return login();
   const p=await getDoc(doc(db,'users',u.uid));
   if(!p.exists()||!p.data().active){say('Account is not active');return signOut(auth)}

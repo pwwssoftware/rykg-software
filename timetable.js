@@ -1,4 +1,4 @@
-import {doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {doc,getDoc,setDoc} from "./db.js";
 import {NP,buildTT,toMin,fmtT,DEF} from "./tt-core.js";
 
 export async function timetable(m,{db,me,esc,say,fail}){

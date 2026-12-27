@@ -1,4 +1,4 @@
-import {doc,getDoc,getDocs,collection,query,where,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {doc,getDoc,getDocs,collection,query,where,writeBatch} from "./db.js";
 
 const F=[['emp','Employee Personal ID'],['name','Name of Employee'],['father',"Father's/Husband Name"],['category','Category of Employee'],['desig','Designation'],['bps','Grade (BPS)'],['cnic','CNIC No.'],['dob','Date of Birth'],['doa','Date of Appointment / Initial Contract'],['office','Place of Posting (Office)'],['district','District of Posting'],['phone','Contact No. 1'],['phone2','Contact No. 2'],['blood','Blood Group'],['family','No. of Eligible Family Members'],['address','Postal Address'],['education','Education'],...[1,2,3,4,5,6,7,8,9].map(n=>['post'+n,'Posting '+n]),['type','Staff Type'],['gender','Gender'],['status','Status'],['subjects','Subjects'],['classes','Assigned Classes']];
 const CHOICES={category:['Regular','Contract'],type:['Teaching','Non-teaching'],gender:['Female','Male'],status:['Active','Left','Transferred','Retired']};

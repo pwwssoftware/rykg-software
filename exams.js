@@ -1,4 +1,4 @@
-import {doc,getDoc,getDocs,collection,query,where,setDoc,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {doc,getDoc,getDocs,collection,query,where,setDoc,writeBatch} from "./db.js";
 import {SUBJECTS} from "./tests.js";
 const NAMES=['1st Term','Mid Term','Annual Examination','Pre-Board','December Test'];
 const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';

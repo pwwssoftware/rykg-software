@@ -1,10 +1,11 @@
-import {doc,getDoc,getDocs,collection,query,where,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {doc,getDoc,getDocs,collection,query,where,writeBatch} from "./db.js";
 
 // key, column heading, required(1), private(1 = admin/office only)
 const F=[['cls','Class',1],['sec','Section',1],['adm','Admission / Enrollment No',1],['roll','Roll No'],['doa','Date of Admission'],['status','Student Status'],['name','Student Name',1],['father','Father Name',1],['bform','Student B-Form No.'],['dob','Date of Birth'],['gender','Gender'],['quota','Admission Quota',1],['worker','Worker Name'],['cnic','Worker CNIC',0,1],['relation','Relationship to Student (Father / Mother)'],['factory','Factory Name'],['phone','Father Contact No (WhatsApp)'],['address','Student Address'],['transport','Availing PWWF Transport (Yes/No)'],['route','Bus Route'],['stop','Bus Stop'],['medical','Medical Issue (Yes/No)'],['details','Medical Details',0,1]];
 const CHOICES={status:['Active','Left'],gender:['Female','Male'],quota:['Worker','Employee','Private'],relation:['Father','Mother'],transport:['No','Yes'],medical:['No','Yes']};
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const idOf=a=>encodeURIComponent(a).replace(/\./g,'%2E');
+import {clearCache} from "./db.js";
 let cache=null, owner='';
 
 export async function students(m,{db,S,me,esc,say,fail}){
@@ -82,18 +83,19 @@ export async function students(m,{db,S,me,esc,say,fail}){
   <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
   <select id="fq">${opts(CHOICES.quota,'','All quotas')}</select> <select id="ft">${opts(CHOICES.transport,'','Transport: all')}</select> <select id="fx">${opts(CHOICES.status,'Active','All statuses')}</select>
   <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p></div><div class="box" id="res"></div>`;
-  const $=s=>m.querySelector(s);let shown=[];
+  const $=s=>m.querySelector(s);let shown=[],limit=50;
   const draw=()=>{
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
     .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.adm.localeCompare(b.adm,undefined,{numeric:true}));
-   $('#res').innerHTML=`<p>${shown.length} students</p><table><tr><th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.adm)}</td><td><button data-v="${esc(r.adm)}">${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td>${esc(r.quota)}</td></tr>`).join('')}</table>`;
+   $('#res').innerHTML=`<p>${shown.length} students</p><table><tr><th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.adm)}</td><td><button data-v="${esc(r.adm)}">${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td>${esc(r.quota)}</td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
+   const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
   };
   m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=draw);m.querySelectorAll('select').forEach(e=>e.onchange=draw);
   $('#cp').onclick=()=>classProfile().catch(fail);
-  $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=()=>print();
-  $('#re').onclick=()=>{cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
+  $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=()=>{limit=Infinity;draw();print()};
+  $('#re').onclick=()=>{clearCache();cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
   if(staff){$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail);
    $('#ph').onchange=async e=>{const files=[...e.target.files],missed=[];let n=0;
     for(const f of files){const name=norm(f.name.replace(/\.[^.]+$/,'')),r=cache.find(x=>norm(x.adm)===name);

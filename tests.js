@@ -1,4 +1,4 @@
-import {doc,getDocs,collection,query,where,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {doc,getDocs,collection,query,where,setDoc,deleteDoc} from "./db.js";
 
 export const SUBJECTS=['Eng','Urdu','Math','G. Sci','Comp.','Isl (C)','Isl (E)','P.S','Geo & Hist.','Phy','Che','Bio','G.K','N.Q','T.Q','Health & Physical Edu.','Sociology','Statistics','Lib. Science','Education','Civics','Eco.','H.Eco','Agri','Electricity','Wood Works'];
 const TERMS=['1st Term','Mid Term','Annual','Pre-Board','December Test'];
