@@ -80,6 +80,17 @@ window.banner=(title,sub='')=>`<div class="bn"><span>${safe(S.logo)}</span><div>
 // phone view: each table row becomes a card
 window.cardify=t=>{if(!t)return;t.classList.add('cards');const h=[...t.rows[0].cells].map(c=>c.textContent);[...t.rows].slice(1).forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=h[i]))};
 window.chips=list=>`<div class="chips noprint">${list.map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>`;
+// bar chart built from a result table
+window.chart=t=>{if(!t||t.rows.length<2)return;const h=[...t.rows[0].cells].map(c=>c.textContent),rows=[...t.rows].slice(1).map(r=>[...r.cells].map(c=>c.textContent));
+ let title='',data=[],col=h.indexOf('Pass %');if(col<0)col=h.indexOf('Average %');
+ if(col>=0){title=h[col]+' by '+h[0];const all=rows.filter(r=>r[1]==='OVERALL');data=(all.length?all:rows).map(r=>[r[0],+r[col]||0])}
+ else if(h.includes('A+')||h.includes('Grade')){title='Students by grade';data=['A+','A','B','C','D','F'].map(g=>[g,h.includes('A+')?rows.reduce((n,r)=>n+(+r[h.indexOf(g)]||0),0):rows.filter(r=>r[h.indexOf('Grade')]===g).length])}
+ else return;
+ const max=col>=0?100:Math.max(1,...data.map(d=>d[1]));
+ t.insertAdjacentHTML('afterend',`<div class="chart"><b>${title}</b>${data.map(([k,v])=>`<div><span>${esc(k)}</span><u><s style="width:${v/max*100}%"></s></u><em>${v}</em></div>`).join('')}</div>`)};
+// Enter moves to the next marks box; shows how many are filled
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('input[data-i]'))return;e.preventDefault();const all=[...e.target.form.querySelectorAll('input[data-i]')];(all[all.indexOf(e.target)+1]||e.target.form.querySelector('.go')).focus()});
+document.addEventListener('focusin',e=>{if(!e.target.matches('input[data-i]'))return;e.target.inputMode='decimal';const f=e.target.form,count=()=>{const all=[...f.querySelectorAll('input[data-i]')],b=f.querySelector('.go');b.dataset.n=` (${all.filter(x=>x.value.trim()).length}/${all.length})`};f.classList.add('marks');count();f.oninput=count});
 window.cv=(title,name,rows)=>`<div class="cv"><div class="cvh">${safe(S.logo)}<div><h2>${esc(schoolName())}</h2>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}<br>Phone: ${esc(S.phone||'0685953318')}</div>${safe(S.logo2)}</div><div class="cvn"><div><b>${title}</b><h1>${esc(name)}</h1></div><img id="pic" alt="Photo" hidden></div><div class="cvg">${rows.map(([k,v])=>`<p><span>${esc(k)}</span><b>${esc(v||'-')}</b></p>`).join('')}</div></div>`;
 window.share=async(btn,el,name,phone,land)=>{try{btn.disabled=true;btn.textContent='Preparing PDF…';
  if(!window.html2pdf)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});

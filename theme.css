@@ -63,3 +63,11 @@ form.fgrid>h4{margin:10px 0 0;color:var(--ink);border-bottom:2px solid var(--mar
  .bar{bottom:70px}div.box.noprint>input,div.box.noprint>select{flex:1 1 140px}div.box.noprint>p>button{flex:1 1 130px}
  table.cards,table.cards tbody{display:block}table.cards tr:first-child{display:none}table.cards tr{display:block;border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin-bottom:10px;box-shadow:0 2px 8px #0000000f}
  table.cards td{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;padding:3px 0;text-align:end}table.cards td::before{content:attr(data-l);font-size:12px;opacity:.6}}
+/* tests & exams */
+.chart{margin:14px 0;font-size:13px;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}.chart>div{display:grid;grid-template-columns:minmax(70px,150px) 1fr 44px;gap:8px;align-items:center;margin:3px 0}
+.chart u{text-decoration:none;background:#0d5c4618;border-radius:8px;height:16px;overflow:hidden}.chart s{display:block;height:100%;text-decoration:none;background:linear-gradient(90deg,#0d5c46,#e0a526)}.chart em{font-style:normal;font-weight:bold;text-align:end}
+.xcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;flex-basis:100%;max-height:300px;overflow:auto;padding:4px}
+.xcards button{display:block;text-align:start;border-inline-start:6px solid var(--mark);line-height:1.6}.xcards b,.xcards small{display:block}.xcards b{color:var(--ink);font-size:17px}.xcards small{opacity:.65}.xcards button.on{outline:3px solid var(--ink)}
+#act{flex-basis:100%}#act p{display:flex;flex-wrap:wrap;gap:8px}details{border:1px dashed var(--line);border-radius:12px;padding:8px 12px}summary{cursor:pointer;color:var(--ink);font-weight:600}details>div{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+form.marks input[data-i]{font-size:18px;font-weight:bold;text-align:center;width:90px}form.marks .go{position:sticky;bottom:8px}form.marks .go::after{content:attr(data-n)}
+@media screen and (max-width:800px){form.marks .go{bottom:76px}#act p>button,#act p>select{flex:1 1 130px}.chart>div{grid-template-columns:90px 1fr 40px}}

@@ -16,6 +16,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
  const opts=(a,first)=>`<option value="">${first}</option>`+a.map(x=>`<option value="${esc(x)}">${esc(label(x))}</option>`).join('');
  const table=(head,rows)=>`<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
  const show=(title,html)=>{const box=m.querySelector('#res');box.innerHTML=`${banner(title)}${html}<p class="noprint"><button id="pr">Print / PDF</button> <button id="xl">Export Excel</button></p>`;
+  chart(box.querySelector('table'));
   box.querySelector('#pr').onclick=()=>print();box.querySelector('#xl').onclick=()=>XLSX.writeFile(XLSX.utils.table_to_book(box.querySelector('table'),{raw:true}),'report.xlsx')};
 
  function home(){
