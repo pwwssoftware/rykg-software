@@ -162,12 +162,12 @@ function settings(m){
  <label>Session<input id="sy" value="${esc(S.year)}" dir="ltr"></label>
  <label>Logo<input id="sl" type="file" accept="image/*"></label>
  <label>Second logo<input id="sl2" type="file" accept="image/*"></label>
- <label>Each line: class: sections<textarea id="sc" rows="14" dir="ltr">${esc(S.classes.map(c=>c.name+': '+c.sections).join('\n'))}</textarea></label>
+ <label>One class per line. Add sections only if it has more than one, e.g. VI: A, B<textarea id="sc" rows="14" dir="ltr">${esc(S.classes.map(c=>c.sections==='A'?c.name:c.name+': '+c.sections).join('\n'))}</textarea></label>
  <label>Subjects per class (optional), e.g. VI: Eng, Urdu, Math<textarea id="cs" rows="14">${esc(S.classSubjects||'')}</textarea></label>
  <button class="go">Save</button></form>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();try{
   S.classSubjects=$('#cs').value;S.address=$('#sad').value;S.phone=$('#sph').value;S.name=$('#sn').value;S.year=$('#sy').value;
-  S.classes=$('#sc').value.split('\n').filter(l=>l.trim()).map(l=>{const[n,...r]=l.split(':');return{name:n.trim(),sections:r.join(':').trim()}});
+  S.classes=$('#sc').value.split('\n').filter(l=>l.trim()).map(l=>{const[n,...r]=l.split(':');return{name:n.trim(),sections:r.join(':').trim()||'A'}});
   const f=$('#sl').files[0];
   if(f){const img=await createImageBitmap(f),k=200/Math.max(img.width,img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo=c.toDataURL('image/png')}
   const f2=$('#sl2').files[0];
@@ -194,6 +194,7 @@ const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
   if(!p.exists()||!p.data().active){say('Account is not active');return signOut(auth)}
   me={id:u.uid,...p.data()};
   const s=await getDoc(doc(db,'settings','school'));S={...structuredClone(DEF),...(s.data()||{})};
+  S.classes.forEach(c=>c.sections=String(c.sections||'').trim()||'A');
   render();
  }catch(e){fail(e);login()}});
 </script>

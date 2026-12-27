@@ -1,7 +1,7 @@
 import {doc,getDoc,getDocs,collection,query,where,writeBatch} from "./db.js";
 
 // key, column heading, required(1), private(1 = admin/office only)
-const F=[['cls','Class',1],['sec','Section',1],['adm','Admission / Enrollment No',1],['roll','Roll No'],['doa','Date of Admission'],['status','Student Status'],['name','Student Name',1],['father','Father Name',1],['bform','Student B-Form No.'],['dob','Date of Birth'],['gender','Gender'],['quota','Admission Quota',1],['worker','Worker Name'],['cnic','Worker CNIC',0,1],['relation','Relationship to Student (Father / Mother)'],['factory','Factory Name'],['phone','Father Contact No (WhatsApp)'],['address','Student Address'],['transport','Availing PWWF Transport (Yes/No)'],['route','Bus Route'],['stop','Bus Stop'],['medical','Medical Issue (Yes/No)'],['details','Medical Details',0,1]];
+const F=[['cls','Class',1],['sec','Section'],['adm','Admission / Enrollment No',1],['roll','Roll No'],['doa','Date of Admission'],['status','Student Status'],['name','Student Name',1],['father','Father Name',1],['bform','Student B-Form No.'],['dob','Date of Birth'],['gender','Gender'],['quota','Admission Quota',1],['worker','Worker Name'],['cnic','Worker CNIC',0,1],['relation','Relationship to Student (Father / Mother)'],['factory','Factory Name'],['phone','Father Contact No (WhatsApp)'],['address','Student Address'],['transport','Availing PWWF Transport (Yes/No)'],['route','Bus Route'],['stop','Bus Stop'],['medical','Medical Issue (Yes/No)'],['details','Medical Details',0,1]];
 const CHOICES={status:['Active','Left'],gender:['Female','Male'],quota:['Worker','Employee','Private'],relation:['Father','Mother'],transport:['No','Yes'],medical:['No','Yes']};
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const idOf=a=>encodeURIComponent(a).replace(/\./g,'%2E');
@@ -25,6 +25,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
 
  // returns a clean record, or an error message
  function check(r){
+  if(!String(r.sec??'').trim()){const only=secs(S.classes.find(x=>norm(x.name)===norm(r.cls))?.name);if(only.length===1)r.sec=only[0]}
   for(const[k,label,req]of F){r[k]=String(r[k]??'').trim();if(req&&!r[k])return label+' is missing'}
   const c=S.classes.find(x=>norm(x.name)===norm(r.cls));if(!c)return 'Unknown class: '+r.cls;r.cls=c.name;
   const s=secs(c.name).find(x=>norm(x)===norm(r.sec));if(!s)return 'Unknown section: '+r.sec;r.sec=s;
