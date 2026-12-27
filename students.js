@@ -89,8 +89,8 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
     .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.adm.localeCompare(b.adm,undefined,{numeric:true}));
-   $('#res').innerHTML=`<p>${shown.length} students</p><table><tr><th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.adm)}</td><td><button data-v="${esc(r.adm)}">${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td>${esc(r.quota)}</td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
-   const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
+   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr><th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s>${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
+   cardify($('#res table'));const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
   };
   m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=draw);m.querySelectorAll('select').forEach(e=>e.onchange=draw);
@@ -138,9 +138,9 @@ export async function students(m,{db,S,me,esc,say,fail}){
 
  function form(r){
   const v=r||{status:'Active',gender:'Female'};
-  m.innerHTML=`<form class="box"><h3>${r?'Edit':'Add'} student</h3>${F.map(([k,l,req])=>{const c=k==='cls'?S.classes.map(x=>x.name):CHOICES[k];
-   return `<label>${l}${req?' *':''}${c?`<select name="${k}" ${req?'required':''}>${opts(c,v[k],'Select')}</select>`:`<input name="${k}" value="${esc(v[k]||'')}" ${req?'required':''} ${k==='adm'&&r?'readonly':''} ${k==='doa'||k==='dob'?'placeholder="dd-mm-yyyy"':''}>`}</label>`}).join('')}
-  <button class="go">Save</button> <button type="button" id="no">Cancel</button></form>`;
+  m.innerHTML=`<form class="box fgrid"><h3>${r?'Edit':'Add'} student</h3>${F.map(([k,l,req])=>{const sec={cls:'Enrollment',name:'Student',worker:'Parent / worker',transport:'Transport & health'}[k];const c=k==='cls'?S.classes.map(x=>x.name):CHOICES[k];
+   return `${sec?`<h4>${sec}</h4>`:''}<label>${l}${req?' *':''}${c?`<select name="${k}" ${req?'required':''}>${opts(c,v[k],'Select')}</select>`:`<input name="${k}" value="${esc(v[k]||'')}" ${req?'required':''} ${k==='adm'&&r?'readonly':''} ${k==='doa'||k==='dob'?'placeholder="dd-mm-yyyy"':''}>`}</label>`}).join('')}
+  <div class="bar"><button class="go">Save</button> <button type="button" id="no">Cancel</button></div></form>`;
   m.querySelector('#no').onclick=list;
   m.querySelector('form').onsubmit=async e=>{e.preventDefault();
    const c=check(Object.fromEntries(new FormData(e.target)));

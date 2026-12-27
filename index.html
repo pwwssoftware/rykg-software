@@ -77,6 +77,9 @@ window.cl=(c,s)=>(S.classes.find(x=>x.name===c)?.sections||'').split(',').filter
 window.schoolName=()=>S.name.split(',')[0].trim();
 const safe=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'';
 window.banner=(title,sub='')=>`<div class="bn"><span>${safe(S.logo)}</span><div><h1>${esc(schoolName())}</h1>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')} · Phone: ${esc(S.phone||'0685953318')}<br><span class="t">${esc(title)}</span>${sub?`<small>${esc(sub)}</small>`:''}</div><span>${safe(S.logo2)}</span></div>`;
+// phone view: each table row becomes a card
+window.cardify=t=>{if(!t)return;t.classList.add('cards');const h=[...t.rows[0].cells].map(c=>c.textContent);[...t.rows].slice(1).forEach(r=>[...r.cells].forEach((c,i)=>c.dataset.l=h[i]))};
+window.chips=list=>`<div class="chips noprint">${list.map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>`;
 window.cv=(title,name,rows)=>`<div class="cv"><div class="cvh">${safe(S.logo)}<div><h2>${esc(schoolName())}</h2>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}<br>Phone: ${esc(S.phone||'0685953318')}</div>${safe(S.logo2)}</div><div class="cvn"><div><b>${title}</b><h1>${esc(name)}</h1></div><img id="pic" alt="Photo" hidden></div><div class="cvg">${rows.map(([k,v])=>`<p><span>${esc(k)}</span><b>${esc(v||'-')}</b></p>`).join('')}</div></div>`;
 window.share=async(btn,el,name,phone,land)=>{try{btn.disabled=true;btn.textContent='Preparing PDF…';
  if(!window.html2pdf)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});

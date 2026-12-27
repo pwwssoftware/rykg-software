@@ -32,8 +32,8 @@ export async function staff(m,{db,me,esc,say,fail}){
   const $=s=>m.querySelector(s);let shown=[];
   const draw=()=>{const q=$('#q').value.toLowerCase(),t=$('#ft').value;
    shown=all.filter(r=>[r.name,r.emp,r.desig,r.subjects,r.classes].join(' ').toLowerCase().includes(q)&&(!t||r.type===t)).sort((a,b)=>(+b.bps||0)-(+a.bps||0)||a.name.localeCompare(b.name));
-   $('#res').innerHTML=`<p>${shown.length} staff</p><table><tr><th>ID</th><th>Name</th><th>Designation</th><th>BPS</th></tr>${shown.map(r=>`<tr><td>${esc(r.emp)}</td><td><button data-v="${esc(r.emp)}">${esc(r.name)}</button></td><td>${esc(r.desig)}</td><td>${esc(r.bps)}</td></tr>`).join('')}</table>`;
-   $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(all.find(x=>x.emp===b.dataset.v)).catch(fail))};
+   $('#res').innerHTML=`${chips([['Staff',shown.length],...CHOICES.type.map(x=>[x,shown.filter(r=>r.type===x).length])])}<table><tr><th>ID</th><th>Name</th><th>Designation</th><th>BPS</th></tr>${shown.map(r=>`<tr><td>${esc(r.emp)}</td><td><button class="who" data-v="${esc(r.emp)}"><s>${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.desig)}</td><td>${esc(r.bps)}</td></tr>`).join('')}</table>`;
+   cardify($('#res table'));$('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(all.find(x=>x.emp===b.dataset.v)).catch(fail))};
   $('#q').oninput=$('#ft').onchange=draw;$('#add').onclick=()=>form();$('#ex').onclick=()=>excel(shown);$('#pr').onclick=()=>print();$('#att').onclick=()=>attendance();
   $('#im').onchange=e=>load(e.target.files[0]).catch(fail);draw();
  }
@@ -67,7 +67,7 @@ export async function staff(m,{db,me,esc,say,fail}){
 
  function form(r){
   const v=r||{status:'Active'};
-  m.innerHTML=`<form class="box"><h3>${r?'Edit':'Add'} staff</h3>${F.map(([k,l])=>`<label>${l}${REQ.includes(k)?' *':''}${CHOICES[k]?`<select name="${k}">${opts(CHOICES[k],v[k],'Select')}</select>`:`<input name="${k}" value="${esc(v[k]||'')}" ${REQ.includes(k)?'required':''} ${k==='emp'&&r?'readonly':''} ${k==='dob'||k==='doa'?'placeholder="dd-mm-yyyy"':''}>`}</label>`).join('')}<button class="go">Save</button> <button type="button" id="no">Cancel</button></form>`;
+  m.innerHTML=`<form class="box fgrid"><h3>${r?'Edit':'Add'} staff</h3>${F.map(([k,l])=>`${({emp:'Job',cnic:'Personal & appointment',phone:'Contact & education',post1:'Posting during service',type:'Teaching & status'})[k]?`<h4>${({emp:'Job',cnic:'Personal & appointment',phone:'Contact & education',post1:'Posting during service',type:'Teaching & status'})[k]}</h4>`:''}<label>${l}${REQ.includes(k)?' *':''}${CHOICES[k]?`<select name="${k}">${opts(CHOICES[k],v[k],'Select')}</select>`:`<input name="${k}" value="${esc(v[k]||'')}" ${REQ.includes(k)?'required':''} ${k==='emp'&&r?'readonly':''} ${k==='dob'||k==='doa'?'placeholder="dd-mm-yyyy"':''}>`}</label>`).join('')}<div class="bar"><button class="go">Save</button> <button type="button" id="no">Cancel</button></div></form>`;
   m.querySelector('#no').onclick=list;
   m.querySelector('form').onsubmit=async e=>{e.preventDefault();const c=Object.fromEntries(new FormData(e.target));for(const k in c)c[k]=c[k].trim();
    if(!r&&all.some(x=>x.emp===c.emp))return say('This ID already exists');
