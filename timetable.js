@@ -16,36 +16,46 @@ export async function timetable(m,{db,me,esc,say,fail}){
 
  // master sheet in the school's printed format
  const lines=v=>esc(v).split(/,(?![^(]*\))|\n/).map(x=>x.trim()).join('<br>');
- function master(kind,tt){
-  const T=times().filter(t=>/^\d/.test(t.label)),isC=kind==='mc';
+ function master(kind,tt,T=times().filter(t=>/^\d/.test(t.label)),from=0,to,part=''){
+  const isC=kind==='mc';
   const rows=isC?D.classes.map(c=>[c.name,c.incharge||'',...T.map(t=>lines(c.cells[t.label-1]||''))])
    :tt.rows.map(r=>[r.t.short,String(r.free),...T.map(t=>esc(r.cells[t.label-1]||'').replace(/\n/g,'<br>'))]);
-  return `<div class="ms">${banner((isC?'Class':'Teacher')+' Time Table – Session '+(D.session||'2026-27'),D.timings.title)}
-  <table><thead><tr><th rowspan="3">Sr.</th><th rowspan="3">${isC?'CLASS':'TEACHER'}</th><th rowspan="3">${isC?'Class In-charge':'Free'}</th>${T.map(t=>`<th>Period ${esc(t.label)}</th>`).join('')}</tr>
+  const slim=part&&isC; // two-page class sheet: in-charge goes under the class name, so period columns are wider
+  return `<div class="ms${part?' big':''}${slim?' slim':''}">${banner((isC?'Class':'Teacher')+' Time Table – Session '+(D.session||'2026-27')+part,D.timings.title)}
+  <table><thead><tr><th rowspan="3">Sr.</th><th rowspan="3">${isC?'CLASS':'TEACHER'}</th>${slim?'':`<th rowspan="3">${isC?'Class In-charge':'Free'}</th>`}${T.map(t=>`<th>Period ${esc(t.label)}</th>`).join('')}</tr>
   <tr>${T.map(t=>`<th>${t.mt.replace(' – ',' to ')}</th>`).join('')}</tr><tr>${T.map(t=>`<th>${t.fr==='—'?'----- to -----':t.fr.replace(' – ',' to ')}</th>`).join('')}</tr></thead>
-  <tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td>${r.slice(2).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}
-  ${isC?`<tr class="fp"><td colspan="3"><b>Free Periods</b></td>${T.map(t=>{const f=tt.freeLists[t.label-1];return`<td>${esc([...f.full,...f.part].join(', '))}</td>`}).join('')}</tr>`:''}</tbody></table>
+  <tbody>${rows.slice(from,to).map((r,i)=>`<tr><td>${from+i+1}</td><td><b>${esc(r[0])}</b>${slim?'<br><small>'+esc(r[1])+'</small></td>':'</td><td>'+esc(r[1])+'</td>'}${r.slice(2).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}
+  ${isC&&!(to<rows.length)?`<tr class="fp"><td colspan="${slim?2:3}"><b>Free Periods</b></td>${T.map(t=>{const f=tt.freeLists[t.label-1];return`<td>${esc([...f.full,...f.part].join(', '))}</td>`}).join('')}</tr>`:''}</tbody></table>
   <small>${D.timings.programme?'Assembly: '+esc(D.timings.programme)+'. ':''}Time rows: first = Monday to Thursday and Saturday, second = Friday. (1-3) / (4-6) after a subject = days of the week it applies to.</small></div>`;
  }
+
+ // the same master sheet on two pages: half the periods, or half the classes / teachers, on each
+ function twoPages(kind,tt){
+  const T=times().filter(t=>/^\d/.test(t.label)),n=Math.ceil((kind==='mc'?D.classes.length:tt.rows.length)/2);
+  return `<style>@page{size:A4 landscape;margin:7mm}</style><div class="msw">${[[0,n,1],[n,undefined,2]].map(([a,b,p])=>master(kind,tt,T,a,b,` (Page ${p} of 2)`)).join('')}</div>`;
+ }
+ // largest font that still keeps each page on one A4 sheet
+ const fit=root=>root.querySelectorAll('.ms.big').forEach(s=>{let f=20;s.style.fontSize=f+'px';while(f>9&&s.offsetHeight>710)s.style.fontSize=(f-=.5)+'px'});
 
  function draw(){
   const tt=buildTT(D.classes,D.teachers);
   const teacherSheet=r=>sheet(`Teacher: ${r.t.short} – Free periods: ${r.free}`,table(['Period','Mon–Thu, Sat','Friday','Subject – Class'],times().map(t=>[t.label,t.mt,t.fr,/^\d/.test(t.label)?r.cells[t.label-1]||'Free':t.label])));
   const warn=[...tt.clash.map(c=>`Clash: ${c.teacher}, period ${c.period}, day ${c.day}: ${c.a} and ${c.b}`),...tt.unknown.map(u=>`Unknown teacher "${u.teacher}" in ${u.cls}, period ${u.period}`)];
-  m.innerHTML=`<style>.tt{width:100%;border-collapse:collapse;margin-top:6px}.tt th,.tt td{border:1px solid #555;padding:3px 5px;font-size:12px;line-height:1.35;text-align:center}.tt th{background:#e7f2ee}.ttp{background:#fff;color:#000}.ttp+.ttp{break-before:page}@page{size:A4 landscape;margin:7mm}.ms{background:#fff;color:#000;width:1060px;font:9px/1.2 Arial,sans-serif}.mh{text-align:center;font-size:13px;margin-bottom:4px}.ms table{width:100%;border-collapse:collapse;table-layout:fixed}.ms th,.ms td{border:1px solid #000;padding:2px;text-align:center;vertical-align:middle;overflow-wrap:break-word}.ms th{background:#e7f2ee}.ms thead tr:first-child th:nth-child(1){width:24px}.ms thead tr:first-child th:nth-child(2){width:62px}.ms thead tr:first-child th:nth-child(3){width:72px}.ms tr{break-inside:avoid}.fp td{font-size:8px}@media print{.ms{width:100%}}</style>
-  <div class="box noprint"><select id="v"><option value="class">Class time table</option><option value="teacher">Teacher time table</option><option value="mc">Master sheet – classes</option><option value="mt">Master sheet – teachers</option><option value="free">Free periods</option></select> <select id="w"></select>
+  m.innerHTML=`<style>.tt{width:100%;border-collapse:collapse;margin-top:6px}.tt th,.tt td{border:1px solid #555;padding:3px 5px;font-size:12px;line-height:1.35;text-align:center}.tt th{background:#e7f2ee}.ttp{background:#fff;color:#000}.ttp+.ttp{break-before:page}@page{size:A4 landscape;margin:7mm}.ms{background:#fff;color:#000;width:1060px;font:9px/1.2 Arial,sans-serif}.mh{text-align:center;font-size:13px;margin-bottom:4px}.ms table{width:100%;border-collapse:collapse;table-layout:fixed}.ms th,.ms td{border:1px solid #000;padding:2px;text-align:center;vertical-align:middle;overflow-wrap:break-word}.ms th{background:#e7f2ee}.ms thead tr:first-child th:nth-child(1){width:24px}.ms thead tr:first-child th:nth-child(2){width:62px}.ms thead tr:first-child th:nth-child(3){width:72px}.ms tr{break-inside:avoid}.fp td{font-size:8px}.msw{width:1060px}.ms+.ms{break-before:page;page-break-before:always;margin-top:24px}.ms.slim thead tr:first-child th:nth-child(3){width:auto}.ms.big .fp td{font-size:.7em}.ms.big thead tr:first-child th:nth-child(1){width:28px}.ms.big thead tr:first-child th:nth-child(2){width:84px}.ms.big:not(.slim) thead tr:first-child th:nth-child(3){width:92px}.ms.big th,.ms.big td{padding:2px}@media print{.ms+.ms{margin-top:0}}@media print{.ms{width:100%}}</style>
+  <div class="box noprint"><select id="v"><option value="class">Class time table</option><option value="teacher">Teacher time table</option><option value="mc">Master sheet – classes</option><option value="mt">Master sheet – teachers</option><option value="free">Free periods</option></select> <select id="w"></select> <select id="pg"><option value="1">One page</option><option value="2">Two pages, big font (landscape)</option></select>
   <p><button id="pr">Print / PDF</button> <button id="xl">Export Excel</button> <button id="sh">Share on WhatsApp</button>${edit?' <button id="ec">Edit class</button> <button id="es">Timings, teachers & holidays</button>':''}</p>${edit&&warn.length?`<p style="color:#b00000">${warn.slice(0,15).map(esc).join('<br>')}</p>`:''}</div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s),res=$('#res');
-  const pick=()=>{const v=$('#v').value;$('#w').hidden=!['class','teacher'].includes(v);$('#w').innerHTML=(v==='class'?D.classes.map(c=>c.name):D.teachers.map(t=>t.short)).map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('')+(['class','teacher'].includes(v)?'<option value="all">All</option>':'');show()};
+  const pick=()=>{const v=$('#v').value;$('#w').hidden=!['class','teacher'].includes(v);$('#pg').hidden=!['mc','mt'].includes(v);$('#w').innerHTML=(v==='class'?D.classes.map(c=>c.name):D.teachers.map(t=>t.short)).map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('')+(['class','teacher'].includes(v)?'<option value="all">All</option>':'');show()};
   const show=()=>{const v=$('#v').value,w=$('#w').value;
    const some=(list,f)=>(w==='all'?list:[list[w]]).filter(Boolean).map(f).join('');
    res.innerHTML=v==='class'?some(D.classes,classSheet):v==='teacher'?some(tt.rows,teacherSheet):
-    v==='mc'||v==='mt'?master(v,tt):
-    sheet('Free Periods',table(['Period','Free all week','Free on some days (1 = Monday)'],tt.freeLists.map((f,i)=>[i+1,f.full.join(', '),f.part.join(', ')])))};
-  $('#v').onchange=pick;$('#w').onchange=show;pick();
+    v==='mc'||v==='mt'?($('#pg').value==='1'?master(v,tt):twoPages(v,tt)):
+    sheet('Free Periods',table(['Period','Free all week','Free on some days (1 = Monday)'],tt.freeLists.map((f,i)=>[i+1,f.full.join(', '),f.part.join(', ')])));
+   fit(res)};
+  $('#v').onchange=pick;$('#w').onchange=$('#pg').onchange=show;pick();
   $('#pr').onclick=()=>print();
   $('#xl').onclick=()=>{const wb=XLSX.utils.book_new();res.querySelectorAll('table').forEach((t,i)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.table_to_sheet(t,{raw:true}),'Sheet'+(i+1)));XLSX.writeFile(wb,'timetable.xlsx')};
-  $('#sh').onclick=e=>res.querySelector('.ms')?share(e.target,res.querySelector('.ms'),'Master time table',null,true):$('#w').value==='all'?say('Choose one class or teacher'):share(e.target,res.querySelector('.ttp'),'Time table',null,true);
+  $('#sh').onclick=e=>res.querySelector('.ms')?share(e.target,res.querySelector('.msw')||res.querySelector('.ms'),'Master time table',null,true):$('#w').value==='all'?say('Choose one class or teacher'):share(e.target,res.querySelector('.ttp'),'Time table',null,true);
   if(edit){$('#ec').onclick=()=>editClass(0);$('#es').onclick=settings}
  }
 
