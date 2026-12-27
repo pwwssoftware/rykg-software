@@ -15,4 +15,11 @@ export const getDocs=q=>keys.has(q)?cached('q:'+keys.get(q),()=>fs.getDocs(q)):f
 export const getDoc=r=>cached('d:'+r.path,()=>fs.getDoc(r));
 const after=f=>async(...a)=>{try{return await f(...a)}finally{store.clear()}};
 export const setDoc=after(fs.setDoc),updateDoc=after(fs.updateDoc),deleteDoc=after(fs.deleteDoc);
-export const writeBatch=db=>{const b=fs.writeBatch(db);return{set:(...a)=>b.set(...a),commit:after(()=>b.commit())}};
+export const writeBatch=db=>{const b=fs.writeBatch(db);return{set:(...a)=>b.set(...a),delete:(...a)=>b.delete(...a),commit:after(()=>b.commit())}};
+// delete every record of the given collections, 100 at a time
+export async function wipe(db,cols,say){
+ for(const c of cols){const docs=(await fs.getDocs(fs.collection(db,c))).docs;
+  for(let i=0;i<docs.length;i+=100){const b=fs.writeBatch(db);docs.slice(i,i+100).forEach(d=>b.delete(d.ref));await b.commit();say(`Clearing ${c}: ${Math.min(i+100,docs.length)} of ${docs.length}`)}
+  store.clear();
+ }
+}

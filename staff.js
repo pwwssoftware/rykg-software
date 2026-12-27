@@ -1,4 +1,5 @@
 import {doc,getDoc,getDocs,collection,query,where,writeBatch} from "./db.js";
+import {wipe} from "./db.js";
 
 const F=[['emp','Employee Personal ID'],['name','Name of Employee'],['father',"Father's/Husband Name"],['category','Category of Employee'],['desig','Designation'],['bps','Grade (BPS)'],['cnic','CNIC No.'],['dob','Date of Birth'],['doa','Date of Appointment / Initial Contract'],['office','Place of Posting (Office)'],['district','District of Posting'],['phone','Contact No. 1'],['phone2','Contact No. 2'],['blood','Blood Group'],['family','No. of Eligible Family Members'],['address','Postal Address'],['education','Education'],...[1,2,3,4,5,6,7,8,9].map(n=>['post'+n,'Posting '+n]),['type','Staff Type'],['gender','Gender'],['status','Status'],['subjects','Subjects'],['classes','Assigned Classes']];
 const CHOICES={category:['Regular','Contract'],type:['Teaching','Non-teaching'],gender:['Female','Male'],status:['Active','Left','Transferred','Retired']};
@@ -28,13 +29,15 @@ export async function staff(m,{db,me,esc,say,fail}){
 
  function list(){
   m.innerHTML=`<div class="box noprint"><input id="q" placeholder="Search name, ID, designation, subject"> <select id="ft">${opts(CHOICES.type,'','All staff')}</select>
-  <p><button class="go" id="add">Add staff</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls"></label> <button id="ex">Export Excel</button> <button id="att">Attendance</button> <button id="pr">Print / PDF</button></p></div><div class="box" id="res"></div>`;
+  <p><button class="go" id="add">Add staff</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls"></label> <button id="ex">Export Excel</button> <button id="att">Attendance</button> <button id="pr">Print / PDF</button> ${me.role==='admin'?'<button id="rz" class="go danger">Reset ALL staff data</button>':''}</p></div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);let shown=[];
   const draw=()=>{const q=$('#q').value.toLowerCase(),t=$('#ft').value;
    shown=all.filter(r=>[r.name,r.emp,r.desig,r.subjects,r.classes].join(' ').toLowerCase().includes(q)&&(!t||r.type===t)).sort((a,b)=>(+b.bps||0)-(+a.bps||0)||a.name.localeCompare(b.name));
    $('#res').innerHTML=`${chips([['Staff',shown.length],...CHOICES.type.map(x=>[x,shown.filter(r=>r.type===x).length])])}<table><tr><th>ID</th><th>Name</th><th>Designation</th><th>BPS</th></tr>${shown.map(r=>`<tr><td>${esc(r.emp)}</td><td><button class="who" data-v="${esc(r.emp)}"><s>${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.desig)}</td><td>${esc(r.bps)}</td></tr>`).join('')}</table>`;
    cardify($('#res table'));$('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(all.find(x=>x.emp===b.dataset.v)).catch(fail))};
   $('#q').oninput=$('#ft').onchange=draw;$('#add').onclick=()=>form();$('#ex').onclick=()=>excel(shown);$('#pr').onclick=()=>print();$('#att').onclick=()=>attendance();
+  if(me.role==='admin')$('#rz').onclick=async()=>{if(await ask('This permanently deletes ALL staff records, staff photos and staff attendance. User logins are kept. Download a backup first (Settings > Backup). Type RESET to confirm.',{input:true,danger:true})!=='RESET')return;
+   try{await wipe(db,['staffPhotos','staffAttendance','staff'],say);all=[];say('All staff data cleared');list()}catch(x){fail(x)}};
   $('#im').onchange=e=>load(e.target.files[0]).catch(fail);draw();
  }
 

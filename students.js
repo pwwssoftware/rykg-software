@@ -1,4 +1,5 @@
 import {doc,getDoc,getDocs,collection,query,where,writeBatch} from "./db.js";
+import {wipe} from "./db.js";
 
 // key, column heading, required(1), private(1 = admin/office only)
 const F=[['cls','Class',1],['sec','Section'],['adm','Admission / Enrollment No',1],['roll','Roll No'],['doa','Date of Admission'],['status','Student Status'],['name','Student Name',1],['father','Father Name',1],['bform','Student B-Form No.'],['dob','Date of Birth'],['gender','Gender'],['quota','Admission Quota',1],['worker','Worker Name'],['cnic','Worker CNIC',0,1],['relation','Relationship to Student (Father / Mother)'],['factory','Factory Name'],['phone','Father Contact No (WhatsApp)'],['address','Student Address'],['transport','Availing PWWF Transport (Yes/No)'],['route','Bus Route'],['stop','Bus Stop'],['medical','Medical Issue (Yes/No)'],['details','Medical Details',0,1]];
@@ -83,27 +84,54 @@ export async function students(m,{db,S,me,esc,say,fail}){
   m.innerHTML=`<div class="box noprint"><input id="q" placeholder="Search name, father, admission or roll no">
   <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
   <select id="fq">${opts(CHOICES.quota,'','All quotas')}</select> <select id="ft">${opts(CHOICES.transport,'','Transport: all')}</select> <select id="fx">${opts(CHOICES.status,'Active','All statuses')}</select>
-  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p></div><div class="box" id="res"></div>`;
-  const $=s=>m.querySelector(s);let shown=[],limit=50;
+  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p>${me.role==='admin'?'<p><button id="sa">Select all</button> <button id="sn">Clear selection</button> <button id="ds" class="go danger" disabled>Delete selected</button> <button id="rz" class="go danger">Reset ALL student data</button></p>':''}</div><div class="box" id="res"></div>`;
+  const $=s=>m.querySelector(s);let shown=[],limit=50;const admin=me.role==='admin',sel=new Set();
+  const count=()=>{if(admin){$('#ds').textContent=`Delete selected (${sel.size})`;$('#ds').disabled=!sel.size}};
   const draw=()=>{
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
     .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.adm.localeCompare(b.adm,undefined,{numeric:true}));
-   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr><th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s>${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
+   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s>${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
+   $('#res').querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.s):sel.delete(c.dataset.s);count()});count();
    cardify($('#res table'));const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
   };
-  m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=draw);m.querySelectorAll('select').forEach(e=>e.onchange=draw);
+  m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=()=>{sel.clear();draw()});m.querySelectorAll('select').forEach(e=>e.onchange=()=>{sel.clear();draw()});
+  if(admin){
+   $('#sa').onclick=()=>{shown.forEach(r=>sel.add(r.adm));draw()};$('#sn').onclick=()=>{sel.clear();draw()};
+   $('#ds').onclick=async()=>{const adms=[...sel];if(await ask(`Permanently delete ${adms.length} selected student(s) with their photos? Type DELETE to confirm.`,{input:true,danger:true})!=='DELETE')return;
+    try{$('#ds').disabled=true;for(let i=0;i<adms.length;i+=100){const part=adms.slice(i,i+100),b=writeBatch(db);part.forEach(a=>['students','studentPrivate','studentPhotos'].forEach(c=>b.delete(doc(db,c,idOf(a)))));await b.commit();cache=cache.filter(r=>!part.includes(r.adm));say(`Deleted ${Math.min(i+100,adms.length)} of ${adms.length}`)}}catch(x){cache=null;return fail(x)}
+    sel.clear();list()};
+   $('#rz').onclick=async()=>{if(await ask('This permanently deletes ALL students (every class and status), their private details, history and photos. Download a backup first (Settings > Backup). Type RESET to confirm.',{input:true,danger:true})!=='RESET')return;
+    try{await wipe(db,['studentPhotos','studentHistory','studentPrivate','students'],say);cache=[];say('All student data cleared');list()}catch(x){cache=null;fail(x)}};
+  }
   $('#cp').onclick=()=>classProfile().catch(fail);
   $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=()=>{limit=Infinity;draw();print()};
   $('#re').onclick=()=>{clearCache();cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
   if(staff){$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail);
    $('#ph').onchange=async e=>{const files=[...e.target.files],missed=[];let n=0;
-    for(const f of files){const name=norm(f.name.replace(/\.[^.]+$/,'')),r=cache.find(x=>norm(x.adm)===name);
-     if(!r){missed.push(f.name);continue}
-     try{await putPhoto(r.adm,f);say(`Uploaded ${++n} of ${files.length}`)}catch(x){missed.push(f.name);console.error(x)}}
+    const pool=cache.filter(x=>(!$('#fc').value||norm(x.cls)===norm($('#fc').value))&&(!$('#fs').value||norm(x.sec)===norm($('#fs').value)));
+    const found=[],taken=new Set();
+    for(const f of files){const hit=match(f.name,pool);
+     if(typeof hit==='string')missed.push(`${f.name} (${hit})`);else if(taken.has(hit.adm))missed.push(`${f.name} (second photo for ${hit.name})`);else{taken.add(hit.adm);found.push([f,hit])}}
+    e.target.value='';
+    if(found.length&&!await ask(`${found.length} of ${files.length} files matched to students${$('#fc').value?' of class '+$('#fc').value:''}. ${found.slice(0,8).map(([f,r])=>`${f.name} → ${r.name} (${cl(r.cls,r.sec)}, ${r.adm})`).join('; ')}${found.length>8?'; …':''}. ${missed.length?missed.length+' will not be saved. ':''}Save these photos?`))return;
+    for(const[f,r]of found){try{await putPhoto(r.adm,f);say(`Uploaded ${++n} of ${found.length}`)}catch(x){missed.push(f.name+' (upload failed)');console.error(x)}}
     await ask(`${n} photos saved.`+(missed.length?` Not saved: ${missed.slice(0,30).join(', ')}`:''))}}
   draw();
+ }
+
+ // file name = admission number, student name, "Name - Father" or "Name (roll 5)"
+ function match(file,pool){
+  let base=file.replace(/\.[^.]+$/,'').trim();const key=norm(base);
+  const byAdm=cache.find(x=>norm(x.adm)===key&&key);if(byAdm)return byAdm;
+  const roll=/\(\s*roll\s*(\d+)[^)]*\)/i.exec(base)?.[1];base=base.replace(/\([^)]*\)| copy\b/gi,'');
+  const k=norm(base);if(!k)return 'file name not recognised';
+  let hits=pool.filter(x=>norm(x.name)===k);
+  if(!hits.length)hits=pool.filter(x=>norm(x.name+x.father)===k);
+  if(roll&&hits.length>1)hits=hits.filter(x=>+x.roll===+roll);
+  if(hits.length>1){const active=hits.filter(x=>(x.status||'Active')==='Active');if(active.length===1)hits=active}
+  return hits.length===1?hits[0]:hits.length?'same name more than once: select the class first':'no student with this name';
  }
 
  async function preview(file){
