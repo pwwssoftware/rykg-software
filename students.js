@@ -53,11 +53,34 @@ export async function students(m,{db,S,me,esc,say,fail}){
   const b=writeBatch(db);b.set(doc(db,'studentPhotos',idOf(adm)),{data:c.toDataURL('image/jpeg',0.8)});await b.commit();
  }
 
+ async function classProfile(){
+  const slots=[...new Set(cache.map(r=>r.cls+'|'+r.sec))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const info={};(await getDocs(collection(db,'classInfo'))).forEach(d=>info[d.id]=d.data().incharge);
+  m.innerHTML=`<div class="box noprint"><label>Class <select id="cs">${slots.map(k=>`<option value="${esc(k)}">${esc(k.replace('|',' - '))}</option>`).join('')}</select></label> <label>Class Incharge <input id="ci"></label> ${staff?'<button id="sv">Save incharge</button> ':''}<label>Style <select id="st"><option value="both">List + photo profile</option><option value="list">List only</option><option value="card">Photo profile only</option></select></label> <p><button class="go" id="mk">Make profile</button> <button id="pp">Print / PDF</button> <button id="bk">Back</button></p></div><div id="out" class="box"></div>`;
+  const $=x=>m.querySelector(x),key=()=>idOf($('#cs').value),fill=()=>{$('#ci').value=info[key()]||'';$('#out').innerHTML=''};
+  $('#cs').onchange=fill;fill();$('#bk').onclick=list;$('#pp').onclick=()=>$('#out').innerHTML?print():say('Click Make profile first');
+  if(staff)$('#sv').onclick=async()=>{try{const b=writeBatch(db);b.set(doc(db,'classInfo',key()),{incharge:$('#ci').value.trim()});await b.commit();info[key()]=$('#ci').value.trim();say('Saved')}catch(x){fail(x)}};
+  $('#mk').onclick=async()=>{try{
+   const[cls,sec]=$('#cs').value.split('|'),style=$('#st').value;
+   const rows=cache.filter(r=>r.cls===cls&&r.sec===sec&&(r.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
+   const n=q=>rows.filter(r=>r.quota===q).length,img=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'';
+   const head=`<div class="ph"><span>${img(S.logo)}</span><div><b>${esc(S.name)}</b><br>CLASS PROFILE – SESSION ${esc(S.year)}<br>Class: <b>${esc(cls)} ${esc(sec)}</b> &nbsp; Class Incharge: <b>${esc($('#ci').value.trim()||'________')}</b><br>Total: <b>${rows.length}</b> | Worker: ${n('Worker')} | Employee: ${n('Employee')} | Private: ${n('Private')} | Transport: ${rows.filter(r=>r.transport==='Yes').length}</div><span>${img(S.logo2)}</span></div>`;
+   const cols=[['roll','Roll'],['adm','Adm No'],['name','Student Name'],['father','Father Name'],['dob','Date of Birth'],['doa','Admission Date'],['bform','B-Form No'],['phone','Contact'],['address','Address'],['transport','Transport'],['route','Route']];
+   let html=style==='card'?'':`<table class="pl"><thead><tr><th colspan="${cols.length}" class="t">${head}</th></tr><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c[0]]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+   if(style!=='list'){$('#out').textContent='Loading photos…';
+    const pics=await Promise.all(rows.map(r=>getDoc(doc(db,'studentPhotos',idOf(r.adm))).then(d=>d.data()?.data,()=>'')));
+    for(let i=0;i<rows.length;i+=4)html+=`<div class="pg${i||style==='both'?' nx':''}">${head}<div class="cards">${rows.slice(i,i+4).map((r,j)=>`<div class="cd"><div class="pic">${img(pics[i+j])}</div><div>${cols.map(c=>`${c[1]}: <b>${esc(r[c[0]]||'-')}</b>`).join('<br>')}</div></div>`).join('')}</div></div>`}
+   $('#out').innerHTML=`<style>@page{size:A4 landscape;margin:8mm}.ph{display:flex;align-items:center;text-align:center;gap:8px;margin-bottom:6px;font-weight:normal}.ph div{flex:1}.ph span{width:70px}.ph img{width:70px;height:70px;object-fit:contain}
+    .pl th,.pl td{border:1px solid #555;padding:2px 4px;font-size:11px;text-align:left}.pl .t{border:0}.pl tr{break-inside:avoid}
+    .nx{break-before:page}.cards{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cd{display:flex;gap:8px;border:1px solid #333;padding:6px;font-size:11px;line-height:1.45;break-inside:avoid}.pic{width:80px;height:100px;border:1px solid #999;flex:none}.pic img{width:100%;height:100%;object-fit:cover}</style>${html}`;
+  }catch(x){fail(x)}};
+ }
+
  function list(){
   m.innerHTML=`<div class="box noprint"><input id="q" placeholder="Search name, father, admission or roll no">
   <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
   <select id="fq">${opts(CHOICES.quota,'','All quotas')}</select> <select id="ft">${opts(CHOICES.transport,'','Transport: all')}</select> <select id="fx">${opts(CHOICES.status,'Active','All statuses')}</select>
-  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p></div><div class="box" id="res"></div>`;
+  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p></div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);let shown=[];
   const draw=()=>{
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
@@ -67,6 +90,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
   };
   m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=draw);m.querySelectorAll('select').forEach(e=>e.onchange=draw);
+  $('#cp').onclick=()=>classProfile().catch(fail);
   $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=()=>print();
   $('#re').onclick=()=>{cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
   if(staff){$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail);
