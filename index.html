@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School Management System</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#12483f;--paper:#f3f6f5;--card:#fff;--text:#17211f;--line:#cbd8d4;--mark:#d99a22}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:16px/1.6 "Noto Sans",sans-serif}
@@ -69,6 +69,7 @@ tabs:[tab('students','','Students','office','classteacher'),tab('staff','','Staf
 window.cl=(c,s)=>(S.classes.find(x=>x.name===c)?.sections||'').split(',').filter(x=>x.trim()).length>1?c+' '+s:c;
 window.schoolName=()=>S.name.split(',')[0].trim();
 const safe=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'';
+window.banner=(title,sub='')=>`<div class="bn"><span>${safe(S.logo)}</span><div><h1>${esc(schoolName())}</h1>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')} · Phone: ${esc(S.phone||'0685953318')}<br><span class="t">${esc(title)}</span>${sub?`<small>${esc(sub)}</small>`:''}</div><span>${safe(S.logo2)}</span></div>`;
 window.cv=(title,name,rows)=>`<div class="cv"><div class="cvh">${safe(S.logo)}<div><h2>${esc(schoolName())}</h2>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}<br>Phone: ${esc(S.phone||'0685953318')}</div>${safe(S.logo2)}</div><div class="cvn"><div><b>${title}</b><h1>${esc(name)}</h1></div><img id="pic" alt="Photo" hidden></div><div class="cvg">${rows.map(([k,v])=>`<p><span>${esc(k)}</span><b>${esc(v||'-')}</b></p>`).join('')}</div></div>`;
 window.share=async(btn,el,name,phone,land)=>{try{btn.disabled=true;btn.textContent='Preparing PDF…';
  if(!window.html2pdf)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
@@ -96,7 +97,7 @@ function render(){
  dir();const admin=me.role==='admin';
  const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...(me.teach?.length?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].includes(me.role)?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
  app.innerHTML=`<header>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="dm" title="Dark mode">🌓</button><button id="rf">Refresh</button><button id="out">Log out</button></header>
- <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}"><i>${IC[id]||'📁'}</i><span>${esc(n)}</span></button>`).join('')}</nav><main></main>`;
+ <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}"><i>${IC[id]||'📁'}</i><span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
  app.className='in';setLS('logo',S.logo||'');setLS('school',schoolName());
  $('#dm').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;setLS('theme',t)};

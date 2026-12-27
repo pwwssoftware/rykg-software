@@ -25,3 +25,15 @@ nav button i{font-style:normal;font-size:19px;margin-inline-end:8px}
 @media screen{main>*{animation:up .25s ease-out}}@keyframes up{from{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{:root,[data-theme=dark]{--paper:#fff;--card:#fff;--text:#000;color-scheme:light}#app.in{display:block}main{padding:0;max-width:none}.box{box-shadow:none}}
+.bn{display:flex;align-items:center;gap:12px;text-align:center;border-bottom:4px double #0d5c46;padding-bottom:6px;margin-bottom:8px;background:#fff;color:#000;font:13px/1.35 Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.bn>div{flex:1}.bn>span{width:74px;flex:none}.bn img{width:74px;height:74px;object-fit:contain}
+.bn h1,.cvh h2,.rc .rh h2{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#0d5c46;margin:0;line-height:1.25}
+.bn h1{font-size:30px}.cvh h2{font-size:26px!important}
+.bn .t{display:inline-block;background:#0d5c46;color:#fff;font-weight:bold;text-transform:uppercase;padding:2px 18px;margin-top:3px;border-radius:20px;border-bottom:3px solid #e0a526}
+.bn small{display:block;font-size:12px;font-weight:bold;margin-top:2px}
+.ms th,.tt th,.rs th,.rep th,.grid-t th,.pl th{background:#0d5c46!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rs .top th{background:#fff!important;color:#000!important}
+.ms tbody tr:nth-child(even) td,.grid-t tr:nth-child(even) td,.pl tbody tr:nth-child(even) td,.tt tr:nth-child(odd) td{background:#eef7f3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.cvn{background:#eef7f3;border-left:6px solid #e0a526;padding:8px 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rs.bw th,.rs.bw .bn .t{background:#fff!important;color:#000!important;border-color:#000}.bw .bn h1{color:#000}.bw .bn{border-color:#000}
+.ponly{display:none}@media print{#app:not(:has(main .bn,main .cv,main .rc,main .ms,main .ttp)) .ponly{display:block;grid-column:1/-1}}

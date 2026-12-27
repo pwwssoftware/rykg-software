@@ -10,7 +10,7 @@ export async function timetable(m,{db,me,esc,say,fail}){
  const times=()=>{let a=toMin(D.timings.startMT),b=toMin(D.timings.startFri);return D.timings.rows.map(r=>{const o={label:r.label,mt:fmtT(a)+' – '+fmtT(a+(+r.mt||0)),fr:'—'};a+=+r.mt||0;if(r.fr!==null&&r.fr!==''){o.fr=fmtT(b)+' – '+fmtT(b+ +r.fr);b+=+r.fr}return o})};
  const br=v=>esc(v).replace(/\n/g,'<br>');
  const table=(head,rows)=>`<table class="tt"><tr>${head.map(h=>`<th>${br(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${br(v)}</td>`).join('')}</tr>`).join('')}</table>`;
- const sheet=(title,body)=>`<div class="ttp"><div style="text-align:center"><b>${esc(schoolName())}</b><br>${esc(title)} | ${esc(D.timings.title)} | Monday to Saturday</div>${body}</div>`;
+ const sheet=(title,body)=>`<div class="ttp">${banner(title,D.timings.title+' | Monday to Saturday')}${body}</div>`;
  const classRows=c=>times().map(t=>[t.label,t.mt,t.fr,/^\d/.test(t.label)?c.cells[t.label-1]||'':t.label]);
  const classSheet=c=>sheet(`Class ${c.name} – Incharge: ${c.incharge||''}`,table(['Period','Mon–Thu, Sat','Friday','Subject (days): Teacher'],classRows(c)));
 
@@ -20,7 +20,7 @@ export async function timetable(m,{db,me,esc,say,fail}){
   const T=times().filter(t=>/^\d/.test(t.label)),isC=kind==='mc';
   const rows=isC?D.classes.map(c=>[c.name,c.incharge||'',...T.map(t=>lines(c.cells[t.label-1]||''))])
    :tt.rows.map(r=>[r.t.short,String(r.free),...T.map(t=>esc(r.cells[t.label-1]||'').replace(/\n/g,'<br>'))]);
-  return `<div class="ms"><div class="mh"><b>${esc(schoolName())}</b><br>Rahim Yar Khan<br><b>${isC?'CLASS':'TEACHER'} TIME TABLE SESSION ${esc(D.session||'2026-27')}</b></div>
+  return `<div class="ms">${banner((isC?'Class':'Teacher')+' Time Table – Session '+(D.session||'2026-27'),D.timings.title)}
   <table><thead><tr><th rowspan="3">Sr.</th><th rowspan="3">${isC?'CLASS':'TEACHER'}</th><th rowspan="3">${isC?'Class In-charge':'Free'}</th>${T.map(t=>`<th>Period ${esc(t.label)}</th>`).join('')}</tr>
   <tr>${T.map(t=>`<th>${t.mt.replace(' – ',' to ')}</th>`).join('')}</tr><tr>${T.map(t=>`<th>${t.fr==='—'?'----- to -----':t.fr.replace(' – ',' to ')}</th>`).join('')}</tr></thead>
   <tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td>${r.slice(2).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}

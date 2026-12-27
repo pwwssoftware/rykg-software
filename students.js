@@ -66,7 +66,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const[cls,sec]=$('#cs').value.split('|'),style=$('#st').value;
    const rows=cache.filter(r=>r.cls===cls&&r.sec===sec&&(r.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
    const n=q=>rows.filter(r=>r.quota===q).length,img=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'';
-   const head=`<div class="ph"><span>${img(S.logo)}</span><div><b>${esc(schoolName())}</b><br>CLASS PROFILE – SESSION ${esc(S.year)}<br>Class: <b>${esc(cl(cls,sec))}</b> &nbsp; Class Incharge: <b>${esc($('#ci').value.trim()||'________')}</b><br>Total: <b>${rows.length}</b> | Worker: ${n('Worker')} | Employee: ${n('Employee')} | Private: ${n('Private')} | Transport: ${rows.filter(r=>r.transport==='Yes').length}</div><span>${img(S.logo2)}</span></div>`;
+   const head=banner(`Class Profile – Session ${S.year}`,`Class: ${cl(cls,sec)} | Class Incharge: ${$('#ci').value.trim()||'________'} | Total: ${rows.length} | Worker: ${n('Worker')} | Employee: ${n('Employee')} | Private: ${n('Private')} | Transport: ${rows.filter(r=>r.transport==='Yes').length}`);
    const cols=[['roll','Roll'],['adm','Adm No'],['name','Student Name'],['father','Father Name'],['dob','Date of Birth'],['doa','Admission Date'],['bform','B-Form No'],['phone','Contact'],['address','Address'],['transport','Transport'],['route','Route']];
    if($('#cn')?.checked)cols.splice(4,0,['cnic','Parent CNIC']);
    let html=style==='card'?'':`<table class="pl"><thead><tr><th colspan="${cols.length}" class="t">${head}</th></tr><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c[0]]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
