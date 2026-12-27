@@ -25,7 +25,7 @@ export async function timetable(m,{db,me,esc,say,fail}){
   <tr>${T.map(t=>`<th>${t.mt.replace(' – ',' to ')}</th>`).join('')}</tr><tr>${T.map(t=>`<th>${t.fr==='—'?'----- to -----':t.fr.replace(' – ',' to ')}</th>`).join('')}</tr></thead>
   <tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td>${r.slice(2).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}
   ${isC?`<tr class="fp"><td colspan="3"><b>Free Periods</b></td>${T.map(t=>{const f=tt.freeLists[t.label-1];return`<td>${esc([...f.full,...f.part].join(', '))}</td>`}).join('')}</tr>`:''}</tbody></table>
-  <small>Time rows: first = Monday to Thursday and Saturday, second = Friday. (1-3) / (4-6) after a subject = days of the week it applies to.</small></div>`;
+  <small>${D.timings.programme?'Assembly: '+esc(D.timings.programme)+'. ':''}Time rows: first = Monday to Thursday and Saturday, second = Friday. (1-3) / (4-6) after a subject = days of the week it applies to.</small></div>`;
  }
 
  function draw(){
@@ -59,14 +59,15 @@ export async function timetable(m,{db,me,esc,say,fail}){
   res.querySelector('#del').onclick=()=>{if(D.classes[i]&&confirm('Delete this class?')){D.classes.splice(i,1);save()}};
  }
  function settings(){
-  const res=m.querySelector('#res'),T=D.timings;
-  res.innerHTML=`<form><label>Title <input id="tl" value="${esc(T.title)}"></label> <label>Start Mon–Thu, Sat <input id="s1" type="time" value="${esc(T.startMT)}"></label> <label>Start Friday <input id="s2" type="time" value="${esc(T.startFri)}"></label>
-  <p>Each line: period, minutes (Mon–Thu, Sat), minutes (Friday; blank = none)</p><textarea id="rw" rows="11">${esc(T.rows.map(r=>[r.label,r.mt,r.fr??''].join(', ')).join('\n'))}</textarea>
-  <p>Teachers, one per line (renaming one does not change class cells)</p><textarea id="th" rows="12">${esc(D.teachers.map(t=>t.short).join('\n'))}</textarea>
-  <p>Government holidays, e.g. a Saturday off (yyyy-mm-dd, one per line)</p><textarea id="ho" rows="5">${esc(D.holidays.join('\n'))}</textarea><p><button class="go">Save</button></p></form>`;
-  res.querySelector('form').onsubmit=e=>{e.preventDefault();const lines=id=>res.querySelector(id).value.split('\n').map(x=>x.trim()).filter(Boolean),v=id=>res.querySelector(id).value;
-   D.timings={...T,title:v('#tl'),startMT:v('#s1'),startFri:v('#s2'),rows:lines('#rw').map(l=>{const[label,mt,fr]=l.split(',').map(x=>x.trim());return{label,mt:+mt||0,fr:fr?+fr:null}})};
-   D.teachers=lines('#th').map(n=>D.teachers.find(t=>t.short===n)||{short:n});D.holidays=lines('#ho');save()};
+  const res=m.querySelector('#res'),T=D.timings,fr=v=>v??'';
+  const inp=(l,id,v,type='text')=>`<label>${l}<input id="${id}" type="${type}" value="${esc(v)}" style="width:100%"></label>`;
+  res.innerHTML=`<form><h3>Change timings</h3>${inp('Title','tl',T.title)}<div class="two">${inp('Assembly start (Mon–Thu, Sat)','s1',T.startMT,'time')}${inp('Assembly start (Friday)','s2',T.startFri,'time')}</div>${inp('Assembly programme','ap',T.programme??'Tilwat Quran Pak, Naat, Teacher address, National Anthem')}
+  ${T.rows.map((r,i)=>{const n=/^\d/.test(r.label)?'Period '+r.label:r.label;return`<div class="two">${inp(esc(n)+' – Mon–Thu, Sat (min)','m'+i,r.mt,'number')}${inp('Friday (min, blank = none)','f'+i,fr(r.fr),'number')}</div>`}).join('')}
+  <button class="go">Save timings</button><p><small>Start and end times are worked out automatically from the minutes.</small></p></form>
+  <form id="o"><label>Teachers, one per line<textarea id="th" rows="12">${esc(D.teachers.map(t=>t.short).join('\n'))}</textarea></label><label>Government holidays (yyyy-mm-dd, one per line)<textarea id="ho" rows="4">${esc(D.holidays.join('\n'))}</textarea></label><button class="go">Save teachers & holidays</button></form><style>.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}form label{display:block}textarea{width:100%}</style>`;
+  const v=id=>res.querySelector('#'+id).value,lines=id=>v(id).split('\n').map(x=>x.trim()).filter(Boolean);
+  res.querySelector('form').onsubmit=e=>{e.preventDefault();D.timings={...T,title:v('tl'),startMT:v('s1'),startFri:v('s2'),programme:v('ap'),rows:T.rows.map((r,i)=>({label:r.label,mt:+v('m'+i)||0,fr:v('f'+i)===''?null:+v('f'+i)}))};save()};
+  res.querySelector('#o').onsubmit=e=>{e.preventDefault();D.teachers=lines('th').map(n=>D.teachers.find(t=>t.short===n)||{short:n});D.holidays=lines('ho');save()};
  }
  draw();
 }

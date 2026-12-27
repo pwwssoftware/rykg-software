@@ -73,10 +73,10 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  }
 
  function home(){
-  m.innerHTML=`<div class="box noprint">${boss?`<button class="go" id="new">New exam</button> <label>School summary <select id="sm"><option value="">Select exam</option>${[...new Set(all.map(e=>e.name+' | '+e.session))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`:''}
+  m.innerHTML=`<div class="box noprint">${boss?`<button class="go" id="new">New exam</button> <button id="rpt">Generate reports</button> <label>School summary <select id="sm"><option value="">Select exam</option>${[...new Set(all.map(e=>e.name+' | '+e.session))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`:''}
   <label>Class exam <select id="ex"><option value="">Select</option>${all.filter(e=>e.papers.some(p=>mine(e,p.s))).map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${cl(e.cls,e.sec)}${e.locked?' (locked)':''}`)}</option>`).join('')}</select></label><div id="act"></div></div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);
-  if(boss){$('#new').onclick=create;$('#sm').onchange=()=>$('#sm').value&&summary($('#sm').value).catch(fail)}
+  if(boss){$('#new').onclick=create;$('#rpt').onclick=reports;$('#sm').onchange=()=>$('#sm').value&&summary($('#sm').value).catch(fail)}
   $('#ex').onchange=()=>{const e=all.find(x=>x.id===$('#ex').value);if(e)actions(e)};
  }
  function actions(e){
@@ -162,6 +162,41 @@ export async function exams(m,{db,S,me,esc,say,fail}){
    const d={incharge:v('#in').trim(),pass:+v('#pa'),allow:+v('#al'),papers};
    try{await setDoc(doc(db,'exams',e.id),d,{merge:true});Object.assign(e,d);say('Saved')}catch(x){fail(x)}};
  }
+ function reports(){
+  const res=m.querySelector('#res'),keys=[...new Set(all.map(e=>e.name+' | '+e.session))];
+  if(!keys.length)return say('Create an exam first');
+  const KINDS={cls:'Class-wise summary',sub:'Subject-wise summary',tch:'Teacher evaluation',grd:'Grade distribution',top:'Position holders',fail:'Failed students',abs:'Absent students',cmp:'Exam comparison (pass %)'};
+  res.innerHTML=`<div class="noprint"><h3>Generate reports</h3><select id="rx">${keys.map(k=>`<option>${esc(k)}</option>`).join('')}</select> <select id="rk">${Object.entries(KINDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select> <select id="rc"><option value="">All classes</option>${[...new Set(all.map(e=>e.cls))].map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+   <p><button class="go" id="go">Show report</button> <button id="pr">Print / PDF</button> <button id="x1">Export Excel</button> <button id="xa">All reports in one Excel</button> <button id="sh">Share on WhatsApp</button></p></div><div id="rp"></div>`;
+  const $=s=>res.querySelector(s),memo={};
+  const load=e=>memo[e.id]??=results(e);
+  const pct=(a,b)=>b?(a/b*100).toFixed(1):'-',avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'-';
+  const tally=list=>{const here=list.filter(x=>x.v!=='A'&&x.v!=='-'),ok=here.filter(x=>x.pc>=x.pass).length,p=here.map(x=>x.pc);return[here.length,ok,here.length-ok,list.filter(x=>x.v==='A').length,pct(ok,here.length),avg(p),p.length?Math.max(...p).toFixed(1):'-',p.length?Math.min(...p).toFixed(1):'-']};
+  const TH=['Appeared','Pass','Fail','Absent','Pass %','Average %','Highest %','Lowest %'];
+  async function build(kind){
+   const key=$('#rx').value,only=$('#rc').value,pick=e=>!only||e.cls===only;
+   const data=await Promise.all(all.filter(e=>pick(e)&&(kind==='cmp'?e.session===key.split(' | ')[1]:e.name+' | '+e.session===key)).map(async e=>({e,c:cl(e.cls,e.sec),rows:(await load(e)).rows})));
+   const papers=data.flatMap(d=>d.e.papers.map((p,i)=>({c:d.c,s:p.s,t:p.teacher||'Not named',list:d.rows.map(r=>({...r.subs[i],pass:d.e.pass}))})));
+   const group=k=>Object.entries(papers.reduce((o,p)=>{(o[p[k]]??=[]).push(...p.list);return o},{}));
+   const n=(rows,r)=>rows.filter(x=>x.result===r).length;
+   if(kind==='cls')return[['Class','Incharge','Students','Pass','Fail','Incomplete','Pass %','Average %','Highest %'],data.map(({e,c,rows})=>{const done=rows.filter(r=>r.result!=='Incomplete');return[c,e.incharge,rows.length,n(rows,'Pass'),n(rows,'Fail'),n(rows,'Incomplete'),pct(n(rows,'Pass'),done.length),avg(done.map(r=>r.pc)),done.length?Math.max(...done.map(r=>r.pc)).toFixed(1):'-']})];
+   if(kind==='sub')return[['Subject',...TH],group('s').map(([k,l])=>[k,...tally(l)])];
+   if(kind==='tch')return[['Teacher','Subject','Class',...TH],[...papers].sort((a,b)=>a.t.localeCompare(b.t)).map(p=>[p.t,p.s,p.c,...tally(p.list)]).concat(group('t').map(([k,l])=>[k,'OVERALL','All',...tally(l)]))];
+   if(kind==='grd'){const G=['A+','A','B','C','D','F'];return[['Class',...G,'Total'],data.map(d=>[d.c,...G.map(g=>d.rows.filter(r=>r.grade===g).length),d.rows.length])]}
+   if(kind==='top')return[['Class','Position','Roll','Student Name','Father Name','Marks','%','Grade'],data.flatMap(d=>d.rows.filter(r=>['1st','2nd','3rd'].includes(r.pos)).sort((a,b)=>b.got-a.got).map(r=>[d.c,r.pos,r.s.roll,r.s.name,r.s.father,r.got+'/'+r.max,r.pc.toFixed(2),r.grade]))];
+   if(kind==='fail')return[['Class','Roll','Student Name','Father Name','%','Failed subjects'],data.flatMap(d=>d.rows.filter(r=>r.result==='Fail').map(r=>[d.c,r.s.roll,r.s.name,r.s.father,r.pc.toFixed(2),r.subs.filter(x=>x.pc<d.e.pass).map(x=>x.s).join(', ')||'Overall marks']))];
+   if(kind==='abs')return[['Class','Roll','Student Name','Father Name','Absent in'],data.flatMap(d=>d.rows.filter(r=>r.subs.some(x=>x.v==='A')).map(r=>[d.c,r.s.roll,r.s.name,r.s.father,r.subs.filter(x=>x.v==='A').map(x=>x.s).join(', ')]))];
+   const names=[...new Set(data.map(d=>d.e.name))];
+   return[['Class',...names],[...new Set(data.map(d=>d.c))].map(c=>[c,...names.map(x=>{const d=data.find(y=>y.c===c&&y.e.name===x);return d?pct(n(d.rows,'Pass'),n(d.rows,'Pass')+n(d.rows,'Fail')):'-'})])];
+  }
+  const run=f=>()=>f().catch(fail);
+  const draw=async()=>{const k=$('#rk').value,[h,rows]=await build(k);$('#rp').innerHTML=`<div class="rep" style="background:#fff;color:#000">${head(KINDS[k],$('#rx').value)}<table class="grid-t" style="width:100%;border-collapse:collapse;font-size:12px"><tr>${h.map(x=>`<th style="border:1px solid #555">${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td style="border:1px solid #555;padding:2px 4px">${esc(x)}</td>`).join('')}</tr>`).join('')}</table>${sign('Prepared by','Checked by','Principal')}</div>`};
+  const book=async kinds=>{const wb=XLSX.utils.book_new();for(const k of kinds){const[h,rows]=await build(k);XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h,...rows]),KINDS[k].replace(/[^\w ]/g,'').slice(0,31))}XLSX.writeFile(wb,'exam-report.xlsx')};
+  $('#go').onclick=run(draw);$('#pr').onclick=()=>$('.rep')?print():say('Click Show report first');
+  $('#x1').onclick=run(()=>book([$('#rk').value]));$('#xa').onclick=run(()=>book(Object.keys(KINDS)));
+  $('#sh').onclick=e=>$('.rep')?share(e.target,$('.rep'),'Exam report',null,true):say('Click Show report first');
+ }
+
  async function summary(key){
   const list=all.filter(e=>e.name+' | '+e.session===key),rows=[];let T=0,P=0,F=0;
   for(const e of list){const{rows:r}=await results(e),p=r.filter(x=>x.result==='Pass').length,f=r.filter(x=>x.result==='Fail').length,best=r.filter(x=>x.pos==='1st');T+=r.length;P+=p;F+=f;
