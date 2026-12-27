@@ -79,3 +79,5 @@ form.marks input[data-i]{font-size:18px;font-weight:bold;text-align:center;width
 table.setup{min-width:680px}.setup td{border:1px solid var(--line);padding:4px}.setup input,.setup select{width:100%}.setup td:nth-child(2){width:90px}.setup .rm{color:#b3261e}
 form.fgrid>label:has(textarea),form.fgrid>p{grid-column:1/-1}form.fgrid textarea{width:100%}
 @media screen and (max-width:800px){.tt{min-width:520px}#res{overflow-x:auto}}
+/* photo thumbnails in the student list */
+.who s.has{width:40px;height:50px;border-radius:8px;overflow:hidden;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}.who s img{width:100%;height:100%;object-fit:cover}

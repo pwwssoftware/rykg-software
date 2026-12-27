@@ -8,6 +8,12 @@ const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const idOf=a=>encodeURIComponent(a).replace(/\./g,'%2E');
 import {clearCache} from "./db.js";
 let cache=null, owner='';
+const pics=new Map(); // photo of each student, read once
+function photo(db,adm){
+ if(!pics.has(adm))pics.set(adm,getDoc(doc(db,'studentPhotos',idOf(adm))).then(d=>{const v=d.data()?.data;return v?.startsWith('data:image/')?v:''},()=>{pics.delete(adm);return ''}));
+ return pics.get(adm);
+}
+const thumb=async(db,el)=>{const v=await photo(db,el.dataset.p);if(v&&!el.firstElementChild){const i=new Image();i.src=v;i.alt='';el.textContent='';el.append(i);el.classList.add('has')}};
 
 export async function students(m,{db,S,me,esc,say,fail}){
  const staff=['admin','office'].includes(me.role);
@@ -53,7 +59,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
   const img=await createImageBitmap(file),c=document.createElement('canvas');c.width=240;c.height=300;
   const k=Math.max(240/img.width,300/img.height),w=img.width*k,h=img.height*k;
   c.getContext('2d').drawImage(img,(240-w)/2,(300-h)/2,w,h);
-  const b=writeBatch(db);b.set(doc(db,'studentPhotos',idOf(adm)),{data:c.toDataURL('image/jpeg',0.8)});await b.commit();
+  const b=writeBatch(db);b.set(doc(db,'studentPhotos',idOf(adm)),{data:c.toDataURL('image/jpeg',0.8)});await b.commit();pics.delete(adm);
  }
 
  async function classProfile(){
@@ -70,12 +76,13 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const head=banner(`Class Profile – Session ${S.year}`,`Class: ${cl(cls,sec)} | Class Incharge: ${$('#ci').value.trim()||'________'} | Total: ${rows.length} | Worker: ${n('Worker')} | Employee: ${n('Employee')} | Private: ${n('Private')} | Transport: ${rows.filter(r=>r.transport==='Yes').length}`);
    const cols=[['roll','Roll'],['adm','Adm No'],['name','Student Name'],['father','Father Name'],['dob','Date of Birth'],['doa','Admission Date'],['bform','B-Form No'],['phone','Contact'],['address','Address'],['transport','Transport'],['route','Route']];
    if($('#cn')?.checked)cols.splice(4,0,['cnic','Parent CNIC']);
-   let html=style==='card'?'':`<table class="pl"><thead><tr><th colspan="${cols.length}" class="t">${head}</th></tr><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c[0]]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+   $('#out').textContent='Loading photos…';const faces=await Promise.all(rows.map(r=>photo(db,r.adm)));
+   let html=style==='card'?'':`<table class="pl"><thead><tr><th colspan="${cols.length+1}" class="t">${head}</th></tr><tr><th>Photo</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${faces[i]?`<img class="th" src="${esc(faces[i])}" alt="">`:''}</td>${cols.map(c=>`<td>${esc(r[c[0]]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
    if(style!=='list'){$('#out').textContent='Loading photos…';
     const pics=await Promise.all(rows.map(r=>getDoc(doc(db,'studentPhotos',idOf(r.adm))).then(d=>d.data()?.data,()=>'')));
     for(let i=0;i<rows.length;i+=4)html+=`<div class="pg${i||style==='both'?' nx':''}">${head}<div class="cards">${rows.slice(i,i+4).map((r,j)=>`<div class="cd"><div class="pic">${img(pics[i+j])}</div><div>${cols.map(c=>`${c[1]}: <b>${esc(r[c[0]]||'-')}</b>`).join('<br>')}</div></div>`).join('')}</div></div>`}
    $('#out').innerHTML=`<style>@page{size:A4 landscape;margin:8mm}.ph{display:flex;align-items:center;text-align:center;gap:8px;margin-bottom:6px;font-weight:normal}.ph div{flex:1}.ph span{width:70px}.ph img{width:70px;height:70px;object-fit:contain}
-    .pl th,.pl td{border:1px solid #555;padding:2px 4px;font-size:11px;text-align:left}.pl .t{border:0}.pl tr{break-inside:avoid}
+    .pl th,.pl td{border:1px solid #555;padding:2px 4px;font-size:11px;text-align:left}.pl .th{width:34px;height:42px;object-fit:cover;display:block}.pl .t{border:0}.pl tr{break-inside:avoid}
     .nx{break-before:page}.cards{display:grid;grid-template-columns:1fr 1fr;gap:6px}.cd{display:flex;gap:8px;border:1px solid #333;padding:6px;font-size:11px;line-height:1.45;break-inside:avoid}.pic{width:80px;height:100px;border:1px solid #999;flex:none}.pic img{width:100%;height:100%;object-fit:cover}</style>${html}`;
   }catch(x){fail(x)}};
  }
@@ -91,9 +98,12 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
     .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.adm.localeCompare(b.adm,undefined,{numeric:true}));
-   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s>${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
+   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s data-p="${esc(r.adm)}">${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
    $('#res').querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.s):sel.delete(c.dataset.s);count()});count();
-   cardify($('#res table'));const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
+   cardify($('#res table'));
+   // load a photo only when its row comes on screen
+   const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){seen.unobserve(e.target);thumb(db,e.target)}}),{rootMargin:'200px'});
+   $('#res').querySelectorAll('s[data-p]').forEach(s=>seen.observe(s));const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
   };
   m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=()=>{sel.clear();draw()});m.querySelectorAll('select').forEach(e=>e.onchange=()=>{sel.clear();draw()});
@@ -106,8 +116,8 @@ export async function students(m,{db,S,me,esc,say,fail}){
     try{await wipe(db,['studentPhotos','studentHistory','studentPrivate','students'],say);cache=[];say('All student data cleared');list()}catch(x){cache=null;fail(x)}};
   }
   $('#cp').onclick=()=>classProfile().catch(fail);
-  $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=()=>{limit=Infinity;draw();print()};
-  $('#re').onclick=()=>{clearCache();cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
+  $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=async()=>{limit=Infinity;draw();say('Loading photos…');await Promise.all([...$('#res').querySelectorAll('s[data-p]')].map(s=>thumb(db,s)));print()};
+  $('#re').onclick=()=>{clearCache();pics.clear();cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
   if(staff){$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail);
    $('#ph').onchange=async e=>{const files=[...e.target.files],missed=[];let n=0;
     const pool=cache.filter(x=>(!$('#fc').value||norm(x.cls)===norm($('#fc').value))&&(!$('#fs').value||norm(x.sec)===norm($('#fs').value)));
