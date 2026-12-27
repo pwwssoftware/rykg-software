@@ -17,7 +17,7 @@ function words(s){
 
 export async function staff(m,{db,me,esc,say,fail}){
  const boss=['admin','office'].includes(me.role),ref=collection(db,'staff');
- m.innerHTML='<div class="box">Loading…</div>';
+ m.innerHTML='<div class="box load">Loading…</div>';
  let all=[];
  if(boss)all=(await getDocs(ref)).docs.map(d=>d.data());
  else{if(!me.emp){m.innerHTML='<div class="box">Ask the admin to link your employee ID.</div>';return}
@@ -50,7 +50,7 @@ export async function staff(m,{db,me,esc,say,fail}){
    for(const k in cols){let v=row[cols[k]];if(typeof v==='number'&&['dob','doa'].includes(k))v=XLSX.SSF.format('dd-mm-yyyy',v);v=String(v??'').trim();if(k.startsWith('phone')&&/^3\d{9}$/.test(v))v='0'+v;if(v)r[k]=CHOICES[k]?.find(x=>norm(x)===norm(v))||v}
    if(!r.name)return;
    if(REQ.some(k=>!r[k])||seen.has(r.emp))bad.push(h+n+2);else{seen.add(r.emp);if(!all.some(x=>x.emp===r.emp))r.status=r.status||'Active';good.push(r)}});
-  if(!confirm(`${good.length} staff ready to save.${bad.length?` Skipped rows (missing ID/designation or repeated ID): ${bad.join(', ')}`:''}`))return list();
+  if(!await ask(`${good.length} staff ready to save.${bad.length?` Skipped rows (missing ID/designation or repeated ID): ${bad.join(', ')}`:''}`))return list();
   await save(good);say('Import complete');list();
  }
 

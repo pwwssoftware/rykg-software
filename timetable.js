@@ -3,7 +3,7 @@ import {NP,buildTT,toMin,fmtT,DEF} from "./tt-core.js";
 
 export async function timetable(m,{db,me,esc,say,fail}){
  const edit=['admin','timetable'].includes(me.role),ref=doc(db,'timetable','main');
- m.innerHTML='<div class="box">Loading…</div>';
+ m.innerHTML='<div class="box load">Loading…</div>';
  const snap=await getDoc(ref),D=snap.exists()?snap.data():structuredClone(DEF);D.holidays??=[];
  const save=async()=>{try{await setDoc(ref,D);say('Saved');draw()}catch(x){fail(x)}};
  const P=Array.from({length:NP},(_,i)=>i+1);
@@ -56,7 +56,7 @@ export async function timetable(m,{db,me,esc,say,fail}){
   ${P.map(p=>`<p>Period ${p}<input data-p="${p-1}" style="width:100%" value="${esc(c.cells[p-1]||'')}"></p>`).join('')}<button class="go">Save class</button> <button type="button" id="del">Delete class</button></form>`;
   res.querySelector('#ci').onchange=e=>editClass(+e.target.value);
   res.querySelector('form').onsubmit=e=>{e.preventDefault();D.classes[i]={...c,name:res.querySelector('#cn').value.trim(),incharge:res.querySelector('#in').value.trim(),cells:[...res.querySelectorAll('[data-p]')].map(x=>x.value.trim())};save()};
-  res.querySelector('#del').onclick=()=>{if(D.classes[i]&&confirm('Delete this class?')){D.classes.splice(i,1);save()}};
+  res.querySelector('#del').onclick=async()=>{if(D.classes[i]&&await ask('Delete this class?',{danger:true})){D.classes.splice(i,1);save()}};
  }
  function settings(){
   const res=m.querySelector('#res'),T=D.timings,fr=v=>v??'';

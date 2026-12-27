@@ -7,7 +7,7 @@ const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';
 export async function tests(m,{db,S,me,esc,say,fail}){
  const boss=['admin','exam'].includes(me.role),ref=collection(db,'tests'),teach=me.teach||[];
  if(!boss&&!teach.length){m.innerHTML='<div class="box">No subjects are assigned to you. Ask the admin.</div>';return}
- m.innerHTML='<div class="box">Loading…</div>';
+ m.innerHTML='<div class="box load">Loading…</div>';
  const snaps=boss?[await getDocs(ref)]:await Promise.all(teach.map(k=>{const[c,s,j]=k.split('|');return getDocs(query(ref,where('cls','==',c),where('sec','==',s),where('subject','==',j)))}));
  const all=snaps.flatMap(s=>s.docs.map(d=>({id:d.id,...d.data()})));
  const subjectsFor=c=>{const line=(S.classSubjects||'').split('\n').find(l=>l.split(':')[0].trim()===c);return line?line.slice(line.indexOf(':')+1).split(',').map(x=>x.trim()).filter(Boolean):SUBJECTS};
@@ -32,7 +32,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
    show(`${$('#by').selectedOptions[0].text}-wise summary | ${$('#tr').value||'All terms'} | ${$('#mon').value||'All dates'}`,table([$('#by').selectedOptions[0].text,'Tests','Entries','Average %','Pass %'],Object.entries(g).map(([k,v])=>[k,v.n,v.p.length,v.p.length?(v.p.reduce((a,b)=>a+b,0)/v.p.length).toFixed(1):'-',v.p.length?(v.p.filter(x=>x>=40).length/v.p.length*100).toFixed(1):'-'])))};
   const totals=list=>{const o={};list.forEach(t=>Object.entries(t.marks).forEach(([adm,x])=>{if(x.m==='A')return;const k=[t.cls,t.sec,t.subject,adm].join('|');o[k]??={t,x,got:0,max:0};o[k].got+=x.m;o[k].max+=t.total}));return Object.values(o)};
   $('#weak').onclick=()=>show('Below 40% in '+$('#mon').value,table(['Class','Section','Subject','Roll','Name','%'],totals(inMonth()).filter(v=>v.got/v.max<0.4).map(v=>[v.t.cls,v.t.sec,v.t.subject,v.x.r,v.x.n,(v.got/v.max*100).toFixed(1)])));
-  $('#prog').onclick=()=>{const q=prompt('Admission number');if(!q)return;const l=all.filter(t=>t.marks[q.trim()]).sort((a,b)=>a.date.localeCompare(b.date));if(!l.length)return say('No tests found');
+  $('#prog').onclick=async()=>{const q=await ask('Admission number',{input:true});if(!q)return;const l=all.filter(t=>t.marks[q.trim()]).sort((a,b)=>a.date.localeCompare(b.date));if(!l.length)return say('No tests found');
    show('Progress: '+l[0].marks[q.trim()].n,table(['Date','Subject','Type','Marks','Total','%'],l.map(t=>{const x=t.marks[q.trim()];return[t.date,t.subject,t.type,x.m,t.total,x.m==='A'?'-':(x.m/t.total*100).toFixed(1)]})))};
   listing();
  }
@@ -45,12 +45,12 @@ export async function tests(m,{db,S,me,esc,say,fail}){
   const box=m.querySelector('#res p.noprint');
   box.insertAdjacentHTML('beforeend',' <button id="ed">Edit</button> <button id="del">Delete</button>');
   box.querySelector('#ed').onclick=()=>entry([t.cls,t.sec,t.subject].join('|'),t).catch(fail);
-  box.querySelector('#del').onclick=async()=>{if(!confirm('Delete this test?'))return;try{await deleteDoc(doc(db,'tests',t.id));all.splice(all.indexOf(t),1);home()}catch(x){fail(x)}};
+  box.querySelector('#del').onclick=async()=>{if(!await ask('Delete this test?',{danger:true}))return;try{await deleteDoc(doc(db,'tests',t.id));all.splice(all.indexOf(t),1);home()}catch(x){fail(x)}};
  }
 
  async function entry(slot,t){
   const[cls,sec,subject]=slot.split('|');
-  m.innerHTML='<div class="box">Loading students…</div>';
+  m.innerHTML='<div class="box load">Loading students…</div>';
   const snap=await getDocs(query(collection(db,'students'),where('cls','==',cls),where('sec','==',sec)));
   const list=snap.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
   m.innerHTML=`<form class="box"><h3>${esc(label(slot))}</h3>

@@ -12,7 +12,7 @@ export function backup(m,{db,say,fail}){
  }catch(x){fail(x)}};
  $('#rs').onchange=async e=>{try{
   const {data,made}=JSON.parse(await e.target.files[0].text());
-  if(!confirm(`Restore the backup of ${made.slice(0,10)}? Records with the same ID will be overwritten. User accounts are not restored.`))return;
+  if(!await ask(`Restore the backup of ${made.slice(0,10)}? Records with the same ID will be overwritten. User accounts are not restored.`))return;
   const order=[...ALL,...PHOTOS].filter(c=>c!=='users'&&data[c]);
   for(const c of order){info('Restoring '+c+'…');const list=Object.entries(data[c]);
    const size=c==='examMarks'?1:PHOTOS.includes(c)?50:200;

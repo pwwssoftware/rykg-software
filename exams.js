@@ -8,7 +8,7 @@ const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 
 export async function exams(m,{db,S,me,esc,say,fail}){
  const boss=['admin','exam'].includes(me.role),ref=collection(db,'exams');
- m.innerHTML='<div class="box">Loading…</div>';
+ m.innerHTML='<div class="box load">Loading…</div>';
  const all=(await getDocs(ref)).docs.map(d=>({id:d.id,...d.data()}));
  const cache={};
  const roster=async e=>cache[e.cls+'|'+e.sec]??=(await getDocs(query(collection(db,'students'),where('cls','==',e.cls),where('sec','==',e.sec)))).docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
@@ -110,7 +110,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
     ['GRADING RULE',tbl(['Grade','From'],[['A+','80%'],['A','70%'],['B','60%'],['C','50%'],['D','40%'],['F','0 to 39 %']])],
     ['GRADE-WISE EVALUATION',tbl(['Grade','Students'],[...['A+','A','B','C','D','F'].map(g=>[g,rows.filter(r=>r.grade===g).length]),['Total',rows.length]])]].map(([t,h])=>`<div style="flex:1"><h4>${t}</h4>${h}</div>`).join('')}</div>
    <h4>POSITION HOLDERS</h4>${tbl(['Position','Student Name','Father Name','Obt. Marks','Total Marks','%age','Grade'],top.map(r=>[r.pos,r.s.name,r.s.father,r.got,r.max,r.pc.toFixed(2),r.grade]))}${sign('Prepared by','Checked by','Principal')}</div></div>`,true);paint()});
-  on('#cd',async()=>{const{rows,missing}=await results(e);if(missing&&!confirm(`${missing} marks are missing. Continue?`))return;
+  on('#cd',async()=>{const{rows,missing}=await results(e);if(missing&&!await ask(`${missing} marks are missing. Continue?`))return;
    const top=Math.max(0,...rows.filter(r=>r.result==='Pass').map(r=>r.pc)).toFixed(2),val=id=>Math.min(80,Math.max(0,+m.querySelector(id).value||0));
    const lh=m.querySelector('#lh').checked,space=lh?val('#mm'):0;
    const pics=m.querySelector('#ph').checked?await Promise.all(rows.map(r=>getDoc(doc(db,'studentPhotos',idOf(r.s.adm))).then(d=>d.data()?.data,()=>''))):[];

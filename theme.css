@@ -37,3 +37,18 @@ nav button i{font-style:normal;font-size:19px;margin-inline-end:8px}
 .cvn{background:#eef7f3;border-left:6px solid #e0a526;padding:8px 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .rs.bw th,.rs.bw .bn .t{background:#fff!important;color:#000!important;border-color:#000}.bw .bn h1{color:#000}.bw .bn{border-color:#000}
 .ponly{display:none}@media print{#app:not(:has(main .bn,main .cv,main .rc,main .ms,main .ttp)) .ponly{display:block;grid-column:1/-1}}
+/* design system */
+svg.lucide{width:20px;height:20px;vertical-align:-4px}nav svg.lucide{margin-inline-end:10px}.dash svg.lucide{display:block;margin:0 auto 8px;width:38px;height:38px;color:var(--c)}
+#mn{display:none}
+input,select,textarea{min-height:40px;border:1px solid var(--line);max-width:100%}input:focus,select:focus,textarea:focus{border-color:var(--ink);box-shadow:0 0 0 3px #0d5c4633;outline:0}
+input[type=checkbox]{min-height:0;width:18px;height:18px;accent-color:var(--ink);vertical-align:middle}
+main label{font-weight:600}main h3{color:var(--ink);margin-top:4px}
+@media screen{
+ div.box.noprint{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}div.box.noprint>p{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;margin:4px 0}
+ .box>table tr:hover td{background:#0d5c4612}.box table:not(:has(td))::after{content:'No records yet';display:table-caption;caption-side:bottom;padding:18px;text-align:center;opacity:.6}
+ .load{text-align:center;padding:40px}.load::before{content:'';display:block;width:34px;height:34px;margin:0 auto 10px;border:4px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:spin .8s linear infinite}}
+@keyframes spin{to{transform:rotate(360deg)}}
+#msg{border-radius:12px;border-inline-start:5px solid var(--mark);box-shadow:0 6px 20px #0004}
+dialog.ask{border:0;border-radius:18px;border-top:6px solid var(--ink);padding:20px;width:min(92vw,400px);background:var(--card);color:var(--text);box-shadow:0 20px 60px #0006}dialog.ask::backdrop{background:#0008}
+dialog.ask input{width:100%}dialog.ask div{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}dialog.ask button{padding:8px 22px}button.go.danger{background:#b3261e}
+@media screen and (min-width:801px){#mn{display:inline-block}#app.in.mini{grid-template-columns:68px minmax(0,1fr)}#app.mini nav{padding:8px}#app.mini nav span{display:none}#app.mini nav button{text-align:center}#app.mini nav svg{margin:0}}

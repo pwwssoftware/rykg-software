@@ -12,7 +12,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
  const staff=['admin','office'].includes(me.role);
  if(!staff&&!(me.role==='classteacher'&&me.cls)){m.innerHTML='<div class="box">No class has been assigned to you. Ask the admin.</div>';return}
  if(!cache||owner!==me.id){
-  m.innerHTML='<div class="box">Loading students…</div>';
+  m.innerHTML='<div class="box load">Loading students…</div>';
   const ref=collection(db,'students');
   const snap=await getDocs(staff?ref:query(ref,where('cls','==',me.cls),where('sec','==',me.sec)));
   const priv={};
@@ -102,7 +102,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
     for(const f of files){const name=norm(f.name.replace(/\.[^.]+$/,'')),r=cache.find(x=>norm(x.adm)===name);
      if(!r){missed.push(f.name);continue}
      try{await putPhoto(r.adm,f);say(`Uploaded ${++n} of ${files.length}`)}catch(x){missed.push(f.name);console.error(x)}}
-    alert(`${n} photos saved.`+(missed.length?` Not saved: ${missed.slice(0,30).join(', ')}`:''))}}
+    await ask(`${n} photos saved.`+(missed.length?` Not saved: ${missed.slice(0,30).join(', ')}`:''))}}
   draw();
  }
 

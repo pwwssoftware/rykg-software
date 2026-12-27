@@ -30,6 +30,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 .cvg{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}.cvg p{display:grid;grid-template-columns:42% 1fr;margin:0;padding:4px 0;border-bottom:1px solid #ddd}.cvg span{color:#555}
 </style>
 <link rel="stylesheet" href="./theme.css">
+<script defer src="https://cdn.jsdelivr.net/npm/lucide@0.383.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
 <div id="app"><p style="text-align:center">Loading…</p></div>
@@ -50,7 +51,13 @@ const exams=async(...a)=>(await import('./exams.js')).exams(...a);
 const timetable=async(...a)=>(await import('./timetable.js')).timetable(...a);
 import {clearCache} from './db.js';
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const IC={home:'🏠',students:'🎓',staff:'👩‍🏫',tests:'📝',exams:'📊',timetable:'🗓️',ttview:'🗓️',marks:'✏️',myprofile:'👤',fees:'💳',bus:'🚌',letters:'✉️',messages:'💬',website:'🌐',users:'👥',settings:'⚙️',tabman:'🧩'};
+const IC={home:'layout-dashboard',students:'graduation-cap',staff:'briefcase',tests:'clipboard-list',exams:'bar-chart-3',timetable:'calendar-days',ttview:'calendar-days',marks:'pencil',myprofile:'user',fees:'wallet',bus:'bus',letters:'mail',messages:'message-circle',website:'globe',users:'users',settings:'settings',tabman:'layout-grid'};
+const ico=n=>`<i data-lucide="${n}"></i>`,icons=()=>window.lucide?.createIcons();
+window.ask=(msg,{input=false,danger=false}={})=>new Promise(done=>{const d=document.createElement('dialog');d.className='ask';
+ d.innerHTML=`<form method="dialog"><p></p>${input?'<input autofocus>':''}<div>${/photos saved/.test(msg)?'':'<button value="no">Cancel</button>'}<button value="yes" class="go ${danger?'danger':''}">OK</button></div></form>`;
+ d.querySelector('p').textContent=msg;document.body.append(d);
+ d.onclose=()=>{const ok=d.returnValue==='yes';done(input?(ok?d.querySelector('input').value:null):ok);d.remove()};
+ if(input)d.querySelector('input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();d.close('yes')}};d.showModal()});
 const HUE=['#0d5c46','#c2850c','#1565a8','#8e3b7a','#b4472e','#2f7d32'];
 const getLS=k=>{try{return localStorage.getItem(k)}catch{return null}},setLS=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 document.documentElement.dataset.theme=getLS('theme')||'light';
@@ -96,10 +103,11 @@ const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me
 function render(){
  dir();const admin=me.role==='admin';
  const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...(me.teach?.length?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].includes(me.role)?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
- app.innerHTML=`<header>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="dm" title="Dark mode">🌓</button><button id="rf">Refresh</button><button id="out">Log out</button></header>
- <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}"><i>${IC[id]||'📁'}</i><span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
+ app.classList.toggle('mini',getLS('mini')==='1');app.innerHTML=`<header><button id="mn" aria-label="Menu">${ico('menu')}</button>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="dm" title="Dark mode" aria-label="Dark mode">${ico('moon')}</button><button id="rf" title="Refresh" aria-label="Refresh">${ico('refresh-cw')}</button><button id="out">Log out</button></header>
+ <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
- app.className='in';setLS('logo',S.logo||'');setLS('school',schoolName());
+ app.classList.add('in');setLS('logo',S.logo||'');setLS('school',schoolName());
+ $('#mn').onclick=()=>setLS('mini',app.classList.toggle('mini')?'1':'0');queueMicrotask(icons);
  $('#dm').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;setLS('theme',t)};
  $('#out').onclick=()=>{page='home';signOut(auth)};
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=b.dataset.p;render()});
@@ -109,7 +117,7 @@ function render(){
   const k=(label,val,c,id='')=>`<div class="kpi" style="--c:${c}">${label}<b ${id?`id="${id}"`:''}>${val}</b></div>`;
   m.innerHTML=`<div class="hero"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}, ${esc(me.name)}</h2>${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Session ${esc(S.year)}</div>
   <div class="tiles4">${office?k('Students','…',HUE[0],'k1')+k('Staff','…',HUE[2],'k2')+k('Staff present today','…',HUE[1],'k3'):''}${k('Classes',S.classes.length,HUE[3])}</div>
-  <div class="dash">${visible().map((x,n)=>`<button data-g="${esc(x.id)}" style="--c:${HUE[n%6]}"><i>${IC[x.id]||'📁'}</i>${esc(x.e)}</button>`).join('')}</div>`;
+  <div class="dash">${visible().map((x,n)=>`<button data-g="${esc(x.id)}" style="--c:${HUE[n%6]}">${ico(IC[x.id]||'folder')}${esc(x.e)}</button>`).join('')}</div>`;
   m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{page=b.dataset.g;render()});
   if(office)totals(m).catch(()=>{});
  }else if(page==='users'&&admin)users(m).catch(fail);
