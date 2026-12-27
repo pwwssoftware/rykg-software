@@ -51,7 +51,7 @@ export async function timetable(m,{db,me,esc,say,fail}){
 
  function editClass(i){
   const c=D.classes[i]||{name:'',incharge:'',cells:[]},res=m.querySelector('#res');
-  res.innerHTML=`<form><label>Class <select id="ci">${D.classes.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="${D.classes.length}" ${i===D.classes.length?'selected':''}>+ New class</option></select></label>
+  res.innerHTML=`<form class="fgrid"><label>Class <select id="ci">${D.classes.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="${D.classes.length}" ${i===D.classes.length?'selected':''}>+ New class</option></select></label>
   <p>Format: <b>Eng: Shazia</b>. For certain days: <b>Math (1-3): Madiha, Bio (4-6): Yasmeen</b></p><label>Name <input id="cn" value="${esc(c.name)}" required></label> <label>Incharge <input id="in" value="${esc(c.incharge)}"></label>
   ${P.map(p=>`<p>Period ${p}<input data-p="${p-1}" style="width:100%" value="${esc(c.cells[p-1]||'')}"></p>`).join('')}<button class="go">Save class</button> <button type="button" id="del">Delete class</button></form>`;
   res.querySelector('#ci').onchange=e=>editClass(+e.target.value);

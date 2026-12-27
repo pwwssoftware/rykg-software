@@ -92,7 +92,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const dated=e.papers.filter(p=>p.date);
   const sheetRows=()=>table(['Date','Time','Paper'],dated.map(p=>[p.date,p.time,p.s]));
   on('#mk',()=>entry(e,paper().s));
-  on('#aw',async()=>{const l=await roster(e);show(head(`Award List of ${title}`,`${cls}   Subject: ${paper().s}   Total: ${paper().total}   Teacher: ________`)+table(['Roll No','Student Name','Father Name','Obj. Marks','Sub. Marks','Obt. Marks','Rechecked'],l.map(s=>[s.roll,s.name,s.father,'','','','']))+sign('Sub. Teacher','Checked by','Principal'))});
+  on('#aw',async()=>{const l=await roster(e);show(head(`Award List of ${title}`,`${cls}   Subject: ${paper().s}   Total: ${paper().total}   Teacher: ${paper().teacher||'________'}`)+table(['Roll No','Student Name','Father Name','Obj. Marks','Sub. Marks','Obt. Marks','Rechecked'],l.map(s=>[s.roll,s.name,s.father,'','','','']))+sign('Sub. Teacher','Checked by','Principal'))});
   on('#at',async()=>{const l=await roster(e);show(head(`${e.cls} Class Attendance Sheet – ${title}`,`${cls}   No. of Students: ${l.length}   Incharge: ${e.incharge}`)+table(['Roll No','Student Name','Father Name',...(dated.length?dated:e.papers).map(p=>`${p.s} ${p.date}`)],l.map(s=>[s.roll,s.name,s.father,...(dated.length?dated:e.papers).map(()=>'')])),true)});
   on('#ds',()=>show(head(`Date Sheet – ${title}`,cls)+sheetRows()+sign('Exam Incharge','Principal')));
   on('#sl',async()=>{const l=await roster(e);show(l.map((s,i)=>`<div style="border:1px solid #000;padding:8px;margin-bottom:10px;break-inside:avoid">${head('Roll Number Slip – '+title,cls)}<p>Roll No: <b>${esc(s.roll)}</b> &nbsp; Name: ${esc(s.name)} &nbsp; Father: ${esc(s.father)}</p>${sheetRows()}</div>`).join(''))});
@@ -157,15 +157,26 @@ export async function exams(m,{db,S,me,esc,say,fail}){
    if(!made.length)return say('Select a class without this exam');
    try{await batch.commit();all.push(...made);say(`${made.length} created. Now check each with Edit setup.`);home()}catch(x){fail(x)}};
  }
- function edit(e){
+ async function edit(e){
   const b=m.querySelector('#res');
-  b.innerHTML=`<form><h3>${esc(`${e.name} – ${cl(e.cls,e.sec)}`)}</h3><label>Class teacher <input id="in" value="${esc(e.incharge)}"></label> <label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label> <label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label><p>One paper per line: Subject, total marks, date, time, subject teacher</p><textarea id="pp" rows="14" style="width:100%">${esc(e.papers.map(p=>[p.s,p.total,p.date,p.time,p.teacher||''].join(', ')).join('\n'))}</textarea><button class="go">Save setup</button></form>`;
-  b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const v=id=>b.querySelector(id).value;
-   const papers=v('#pp').split('\n').filter(l=>l.trim()).map(l=>{const[s,total,date='',time='',teacher='']=l.split(',').map(x=>x.trim());return{s,total:+total,date,time,teacher}});
-   if(!papers.length||papers.some(p=>!SUBJECTS.includes(p.s)||!(p.total>0)))return say('Check subject spellings and total marks');
+  const tt=await getDoc(doc(db,'timetable','main')).then(d=>d.data(),()=>null)||(await import('./tt-core.js')).DEF;
+  const names=[...new Set([...tt.teachers.map(t=>t.short),...e.papers.map(p=>p.teacher).filter(Boolean)])].sort();
+  const inp=(k,v,type='text',x='')=>`<input data-k="${k}" type="${type}" value="${esc(v??'')}" ${x}>`;
+  const row=p=>`<tr><td><select data-k="s">${SUBJECTS.map(j=>`<option ${j===p.s?'selected':''}>${esc(j)}</option>`).join('')}</select></td><td>${inp('total',p.total,'number','min="1" required')}</td><td>${inp('date',p.date,!p.date||/^\d{4}-\d\d-\d\d$/.test(p.date)?'date':'text')}</td><td>${inp('time',p.time,'text','placeholder="9:00 – 12:00"')}</td><td>${inp('teacher',p.teacher,'text','list="tn" placeholder="Select or type"')}</td><td><button type="button" class="rm" aria-label="Remove">✕</button></td></tr>`;
+  b.innerHTML=`<form><h3>Exam setup – ${esc(e.name+' – Class '+cl(e.cls,e.sec))}</h3><div class="two"><label>Class teacher <input id="in" value="${esc(e.incharge)}" list="tn"></label><label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label><label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label></div>
+  <p>Date and time make the <b>Date sheet</b>. Subject teacher appears on the result statement, award list and teacher evaluation.</p><datalist id="tn">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <div style="overflow-x:auto"><table class="setup"><thead><tr><th>Subject</th><th>Total marks</th><th>Paper date</th><th>Time</th><th>Subject teacher</th><th></th></tr></thead><tbody>${e.papers.map(row).join('')}</tbody></table></div>
+  <div class="bar"><button type="button" id="add">+ Add subject</button> <button class="go">Save setup</button></div></form>`;
+  const body=b.querySelector('tbody'),v=id=>b.querySelector(id).value;
+  body.onclick=ev=>{if(ev.target.classList.contains('rm'))ev.target.closest('tr').remove()};
+  b.querySelector('#add').onclick=()=>body.insertAdjacentHTML('beforeend',row({s:SUBJECTS[0],total:100}));
+  b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();
+   const papers=[...body.rows].map(tr=>{const p={};tr.querySelectorAll('[data-k]').forEach(x=>p[x.dataset.k]=x.value.trim());p.total=+p.total;return p});
+   if(!papers.length||new Set(papers.map(p=>p.s)).size!==papers.length)return say('Add each subject only once');
    const d={incharge:v('#in').trim(),pass:+v('#pa'),allow:+v('#al'),papers};
    try{await setDoc(doc(db,'exams',e.id),d,{merge:true});Object.assign(e,d);say('Saved')}catch(x){fail(x)}};
  }
+
  function reports(){
   const res=m.querySelector('#res'),keys=[...new Set(all.map(e=>e.name+' | '+e.session))];
   if(!keys.length)return say('Create an exam first');

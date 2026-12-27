@@ -30,6 +30,10 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 .cvg{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}.cvg p{display:grid;grid-template-columns:42% 1fr;margin:0;padding:4px 0;border-bottom:1px solid #ddd}.cvg span{color:#555}
 </style>
 <link rel="stylesheet" href="./theme.css">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
+<meta name="theme-color" content="#0d5c46">
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.383.0/dist/umd/lucide.min.js"></script>
 </head>
 <body>
@@ -92,14 +96,14 @@ window.chart=t=>{if(!t||t.rows.length<2)return;const h=[...t.rows[0].cells].map(
 document.addEventListener('keydown',e=>{if(e.key!=='Enter'||!e.target.matches('input[data-i]'))return;e.preventDefault();const all=[...e.target.form.querySelectorAll('input[data-i]')];(all[all.indexOf(e.target)+1]||e.target.form.querySelector('.go')).focus()});
 document.addEventListener('focusin',e=>{if(!e.target.matches('input[data-i]'))return;e.target.inputMode='decimal';const f=e.target.form,count=()=>{const all=[...f.querySelectorAll('input[data-i]')],b=f.querySelector('.go');b.dataset.n=` (${all.filter(x=>x.value.trim()).length}/${all.length})`};f.classList.add('marks');count();f.oninput=count});
 window.cv=(title,name,rows)=>`<div class="cv"><div class="cvh">${safe(S.logo)}<div><h2>${esc(schoolName())}</h2>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}<br>Phone: ${esc(S.phone||'0685953318')}</div>${safe(S.logo2)}</div><div class="cvn"><div><b>${title}</b><h1>${esc(name)}</h1></div><img id="pic" alt="Photo" hidden></div><div class="cvg">${rows.map(([k,v])=>`<p><span>${esc(k)}</span><b>${esc(v||'-')}</b></p>`).join('')}</div></div>`;
-window.share=async(btn,el,name,phone,land)=>{try{btn.disabled=true;btn.textContent='Preparing PDF…';
+window.share=async(btn,el,name,phone,land)=>{const old=el.style.width;try{btn.disabled=true;btn.textContent='Preparing PDF…';el.classList.add('pdf');el.style.width=land?'1060px':'720px';
  if(!window.html2pdf)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
  const blob=await html2pdf().set({margin:8,html2canvas:{scale:2},jsPDF:{format:'a4',orientation:land?'landscape':'portrait'}}).from(el).outputPdf('blob'),file=new File([blob],name.replace(/[^\w ]/g,'')+'.pdf',{type:'application/pdf'});
- btn.disabled=false;btn.textContent='Send PDF now';
+ el.classList.remove('pdf');el.style.width=old;btn.disabled=false;btn.textContent='Send PDF now';
  btn.onclick=async()=>{if(navigator.canShare?.({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
   window.open('https://wa.me/'+String(phone||'').replace(/\D/g,'').replace(/^0/,'92'));say('PDF downloaded. Attach it in WhatsApp.')};
-}catch(x){btn.disabled=false;btn.textContent='Share on WhatsApp';fail(x)}};
+}catch(x){el.classList.remove('pdf');el.style.width=old;btn.disabled=false;btn.textContent='Share on WhatsApp';fail(x)}};
 let S=structuredClone(DEF), me, page='home', auth, db;
 const dir=()=>{document.documentElement.dir=lang==='ur'?'rtl':'ltr';document.documentElement.lang=lang};
 const fail=e=>{console.error(e);say('Failed: '+(e.code||e.message))};
@@ -163,13 +167,14 @@ async function users(m){
  <label>Name<input id="un" required></label><label>Email<input id="ue" type="email" required dir="ltr"></label>
  <label>Temporary password (8+)<input id="up" minlength="8" required dir="ltr"></label>
  <label>Role<select id="ur">${opts('teacher')}</select></label><button class="go">Create user</button></form>
- <div class="box"><table><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><select data-s="${u.id}"><option value="">Class</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}">${esc(c.name+' - '+x)}</option>`)).join('')}</select><select data-j="${u.id}"><option value="">Add subject</option>${SUBJECTS.map(j=>`<option>${esc(j)}</option>`).join('')}</select>`:''}</td></tr>`).join('')}</table></div>`;
+ <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td>${esc(u.name)}<br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><select data-s="${u.id}"><option value="">Class</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}">${esc(c.name+' - '+x)}</option>`)).join('')}</select><select data-j="${u.id}"><option value="">Add subject</option>${SUBJECTS.map(j=>`<option>${esc(j)}</option>`).join('')}</select>`:''}</td></tr>`).join('')}</table></div>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();
   // separate connection so the admin stays logged in
   const extra=initializeApp(config,'new'+Date.now());
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
    await setDoc(doc(db,'users',c.user.uid),{name:$('#un').value,email,role:$('#ur').value,active:true});say('User created');render()}
   catch(x){fail(x)}finally{await deleteApp(extra)}};
+ cardify(m.querySelector('.usr'));m.querySelector('form').classList.add('fgrid');
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});
  m.querySelectorAll('[data-e]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.e),{emp:s.value.trim()}).then(()=>say('Saved')).catch(fail));
@@ -180,7 +185,7 @@ async function users(m){
 }
 
 function settings(m){
- m.innerHTML=`<form class="box"><label>School name<input id="sn" value="${esc(S.name)}" required></label>
+ m.innerHTML=`<form class="box fgrid"><label>School name<input id="sn" value="${esc(S.name)}" required></label>
  <label>Address<input id="sad" value="${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}"></label><label>Phone<input id="sph" value="${esc(S.phone||'0685953318')}"></label>
  <label>Session<input id="sy" value="${esc(S.year)}" dir="ltr"></label>
  <label>Logo<input id="sl" type="file" accept="image/*"></label>

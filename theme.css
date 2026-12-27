@@ -71,3 +71,11 @@ form.fgrid>h4{margin:10px 0 0;color:var(--ink);border-bottom:2px solid var(--mar
 #act{flex-basis:100%}#act p{display:flex;flex-wrap:wrap;gap:8px}details{border:1px dashed var(--line);border-radius:12px;padding:8px 12px}summary{cursor:pointer;color:var(--ink);font-weight:600}details>div{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
 form.marks input[data-i]{font-size:18px;font-weight:bold;text-align:center;width:90px}form.marks .go{position:sticky;bottom:8px}form.marks .go::after{content:attr(data-n)}
 @media screen and (max-width:800px){form.marks .go{bottom:76px}#act p>button,#act p>select{flex:1 1 130px}.chart>div{grid-template-columns:90px 1fr 40px}}
+/* school name always on one line */
+.bn h1,.cvh h2,.rc .rh h2{white-space:nowrap}.bn h1,.cvh h2{font-size:22px!important;letter-spacing:0}
+@media screen and (max-width:700px){:not(.pdf)>.bn h1,:not(.pdf)>.cvh h2{font-size:3.3vw!important}}
+/* setup table, timetable, settings */
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.two input{display:block;width:100%}
+table.setup{min-width:680px}.setup td{border:1px solid var(--line);padding:4px}.setup input,.setup select{width:100%}.setup td:nth-child(2){width:90px}.setup .rm{color:#b3261e}
+form.fgrid>label:has(textarea),form.fgrid>p{grid-column:1/-1}form.fgrid textarea{width:100%}
+@media screen and (max-width:800px){.tt{min-width:520px}#res{overflow-x:auto}}
