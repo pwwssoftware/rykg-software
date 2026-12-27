@@ -63,9 +63,9 @@ window.cl=(c,s)=>(S.classes.find(x=>x.name===c)?.sections||'').split(',').filter
 window.schoolName=()=>S.name.split(',')[0].trim();
 const safe=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'';
 window.cv=(title,name,rows)=>`<div class="cv"><div class="cvh">${safe(S.logo)}<div><h2>${esc(schoolName())}</h2>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}<br>Phone: ${esc(S.phone||'0685953318')}</div>${safe(S.logo2)}</div><div class="cvn"><div><b>${title}</b><h1>${esc(name)}</h1></div><img id="pic" alt="Photo" hidden></div><div class="cvg">${rows.map(([k,v])=>`<p><span>${esc(k)}</span><b>${esc(v||'-')}</b></p>`).join('')}</div></div>`;
-window.share=async(btn,el,name,phone)=>{try{btn.disabled=true;btn.textContent='Preparing PDF…';
+window.share=async(btn,el,name,phone,land)=>{try{btn.disabled=true;btn.textContent='Preparing PDF…';
  if(!window.html2pdf)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok;s.onerror=no;document.head.append(s)});
- const blob=await html2pdf().set({margin:8,html2canvas:{scale:2},jsPDF:{format:'a4'}}).from(el).outputPdf('blob'),file=new File([blob],name.replace(/[^\w ]/g,'')+'.pdf',{type:'application/pdf'});
+ const blob=await html2pdf().set({margin:8,html2canvas:{scale:2},jsPDF:{format:'a4',orientation:land?'landscape':'portrait'}}).from(el).outputPdf('blob'),file=new File([blob],name.replace(/[^\w ]/g,'')+'.pdf',{type:'application/pdf'});
  btn.disabled=false;btn.textContent='Send PDF now';
  btn.onclick=async()=>{if(navigator.canShare?.({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
