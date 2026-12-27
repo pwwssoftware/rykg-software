@@ -16,6 +16,13 @@ function words(s){
  return `${num(d)} ${month} ${year.trim()}`;
 }
 
+const pics=new Map(); // photo of each staff member, read once
+function photo(db,emp){
+ if(!pics.has(emp))pics.set(emp,getDoc(doc(db,'staffPhotos',idOf(emp))).then(d=>{const v=d.data()?.data;return v?.startsWith('data:image/')?v:''},()=>{pics.delete(emp);return ''}));
+ return pics.get(emp);
+}
+const thumb=async(db,el)=>{const v=await photo(db,el.dataset.p);if(v&&!el.firstElementChild){const i=new Image();i.src=v;i.alt='';el.textContent='';el.append(i);el.classList.add('has')}};
+
 export async function staff(m,{db,me,esc,say,fail}){
  const boss=['admin','office'].includes(me.role),ref=collection(db,'staff');
  m.innerHTML='<div class="box load">Loading…</div>';
@@ -33,11 +40,13 @@ export async function staff(m,{db,me,esc,say,fail}){
   const $=s=>m.querySelector(s);let shown=[];
   const draw=()=>{const q=$('#q').value.toLowerCase(),t=$('#ft').value;
    shown=all.filter(r=>[r.name,r.emp,r.desig,r.subjects,r.classes].join(' ').toLowerCase().includes(q)&&(!t||r.type===t)).sort((a,b)=>(+b.bps||0)-(+a.bps||0)||a.name.localeCompare(b.name));
-   $('#res').innerHTML=`${chips([['Staff',shown.length],...CHOICES.type.map(x=>[x,shown.filter(r=>r.type===x).length])])}<table><tr><th>ID</th><th>Name</th><th>Designation</th><th>BPS</th></tr>${shown.map(r=>`<tr><td>${esc(r.emp)}</td><td><button class="who" data-v="${esc(r.emp)}"><s>${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.desig)}</td><td>${esc(r.bps)}</td></tr>`).join('')}</table>`;
-   cardify($('#res table'));$('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(all.find(x=>x.emp===b.dataset.v)).catch(fail))};
-  $('#q').oninput=$('#ft').onchange=draw;$('#add').onclick=()=>form();$('#ex').onclick=()=>excel(shown);$('#pr').onclick=()=>print();$('#att').onclick=()=>attendance();
+   $('#res').innerHTML=`${chips([['Staff',shown.length],...CHOICES.type.map(x=>[x,shown.filter(r=>r.type===x).length])])}<table><tr><th>ID</th><th>Name</th><th>Designation</th><th>BPS</th></tr>${shown.map(r=>`<tr><td>${esc(r.emp)}</td><td><button class="who" data-v="${esc(r.emp)}"><s data-p="${esc(r.emp)}">${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.desig)}</td><td>${esc(r.bps)}</td></tr>`).join('')}</table>`;
+   cardify($('#res table'));
+   const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){seen.unobserve(e.target);thumb(db,e.target)}}),{rootMargin:'200px'});
+   $('#res').querySelectorAll('s[data-p]').forEach(s=>seen.observe(s));$('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(all.find(x=>x.emp===b.dataset.v)).catch(fail))};
+  $('#q').oninput=$('#ft').onchange=draw;$('#add').onclick=()=>form();$('#ex').onclick=()=>excel(shown);$('#pr').onclick=async()=>{say('Loading photos…');await Promise.all([...$('#res').querySelectorAll('s[data-p]')].map(s=>thumb(db,s)));print()};$('#att').onclick=()=>attendance();
   if(me.role==='admin')$('#rz').onclick=async()=>{if(await ask('This permanently deletes ALL staff records, staff photos and staff attendance. User logins are kept. Download a backup first (Settings > Backup). Type RESET to confirm.',{input:true,danger:true})!=='RESET')return;
-   try{await wipe(db,['staffPhotos','staffAttendance','staff'],say);all=[];say('All staff data cleared');list()}catch(x){fail(x)}};
+   try{await wipe(db,['staffPhotos','staffAttendance','staff'],say);all=[];pics.clear();say('All staff data cleared');list()}catch(x){fail(x)}};
   $('#im').onchange=e=>load(e.target.files[0]).catch(fail);draw();
  }
 
@@ -63,7 +72,7 @@ export async function staff(m,{db,me,esc,say,fail}){
   const $=s=>m.querySelector(s),pref=doc(db,'staffPhotos',idOf(r.emp));
   $('#pr').onclick=()=>print();
   if(boss){$('#bk').onclick=list;$('#ed').onclick=()=>form(r);
-   $('#one').onchange=async e=>{try{const img=await createImageBitmap(e.target.files[0]),c=document.createElement('canvas');c.width=240;c.height=300;const k=Math.max(240/img.width,300/img.height),w=img.width*k,ht=img.height*k;c.getContext('2d').drawImage(img,(240-w)/2,(300-ht)/2,w,ht);const b=writeBatch(db);b.set(pref,{data:c.toDataURL('image/jpeg',0.8)});await b.commit();say('Photo saved');await profile(r)}catch(x){fail(x)}}}
+   $('#one').onchange=async e=>{try{const img=await createImageBitmap(e.target.files[0]),c=document.createElement('canvas');c.width=240;c.height=300;const k=Math.max(240/img.width,300/img.height),w=img.width*k,ht=img.height*k;c.getContext('2d').drawImage(img,(240-w)/2,(300-ht)/2,w,ht);const b=writeBatch(db);b.set(pref,{data:c.toDataURL('image/jpeg',0.8)});await b.commit();pics.delete(r.emp);say('Photo saved');await profile(r)}catch(x){fail(x)}}}
   else $('#att').onclick=()=>attendance();
   const d=await getDoc(pref);if(d.exists()&&d.data().data.startsWith('data:image/')){$('#pic').src=d.data().data;$('#pic').hidden=false}
  }
