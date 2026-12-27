@@ -39,6 +39,7 @@ import {students} from "./students.js";
 import {staff} from "./staff.js";
 import {tests,SUBJECTS} from "./tests.js";
 import {exams} from "./exams.js";
+import {timetable} from "./timetable.js";
 import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -87,7 +88,7 @@ const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me
 
 function render(){
  dir();const admin=me.role==='admin';
- const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...(me.teach?.length?[['marks','Exam marks']]:[]),...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
+ const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...(me.teach?.length?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].includes(me.role)?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
  app.innerHTML=`<header>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1><span>${esc(me.name)} (${rn(me.role)})</span><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${esc(n)}</button>`).join('')}</nav><main></main>`;
  $('#out').onclick=()=>{page='home';signOut(auth)};
@@ -102,6 +103,7 @@ function render(){
  else if((page==='staff'&&visible().some(x=>x.id==='staff'))||page==='myprofile')staff(m,{db,me,esc,say,fail}).catch(fail);
  else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='exams'&&visible().some(x=>x.id==='exams'))||page==='marks')exams(m,{db,S,me,esc,say,fail}).catch(fail);
+ else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||page==='ttview')timetable(m,{db,me,esc,say,fail}).catch(fail);
  else if(page==='settings'&&admin)settings(m);
  else if(page==='tabman'&&admin)tabman(m);
  else m.innerHTML=`<div class="box">This section comes in a later phase.</div>`;
