@@ -56,7 +56,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
  async function classProfile(){
   const slots=[...new Set(cache.map(r=>r.cls+'|'+r.sec))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   const info={};(await getDocs(collection(db,'classInfo'))).forEach(d=>info[d.id]=d.data().incharge);
-  m.innerHTML=`<div class="box noprint"><label>Class <select id="cs">${slots.map(k=>`<option value="${esc(k)}">${esc(k.replace('|',' - '))}</option>`).join('')}</select></label> <label>Class Incharge <input id="ci"></label> ${staff?'<button id="sv">Save incharge</button> ':''}<label>Style <select id="st"><option value="both">List + photo profile</option><option value="list">List only</option><option value="card">Photo profile only</option></select></label> <p><button class="go" id="mk">Make profile</button> <button id="pp">Print / PDF</button> <button id="bk">Back</button></p></div><div id="out" class="box"></div>`;
+  m.innerHTML=`<div class="box noprint"><label>Class <select id="cs">${slots.map(k=>`<option value="${esc(k)}">${esc(cl(...k.split('|')))}</option>`).join('')}</select></label> <label>Class Incharge <input id="ci"></label> ${staff?'<button id="sv">Save incharge</button> ':''}${staff?'<label><input type="checkbox" id="cn" checked> Include parent CNIC</label> ':''}<label>Style <select id="st"><option value="both">List + photo profile</option><option value="list">List only</option><option value="card">Photo profile only</option></select></label> <p><button class="go" id="mk">Make profile</button> <button id="pp">Print / PDF</button> <button id="bk">Back</button></p></div><div id="out" class="box"></div>`;
   const $=x=>m.querySelector(x),key=()=>idOf($('#cs').value),fill=()=>{$('#ci').value=info[key()]||'';$('#out').innerHTML=''};
   $('#cs').onchange=fill;fill();$('#bk').onclick=list;$('#pp').onclick=()=>$('#out').innerHTML?print():say('Click Make profile first');
   if(staff)$('#sv').onclick=async()=>{try{const b=writeBatch(db);b.set(doc(db,'classInfo',key()),{incharge:$('#ci').value.trim()});await b.commit();info[key()]=$('#ci').value.trim();say('Saved')}catch(x){fail(x)}};
@@ -64,8 +64,9 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const[cls,sec]=$('#cs').value.split('|'),style=$('#st').value;
    const rows=cache.filter(r=>r.cls===cls&&r.sec===sec&&(r.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
    const n=q=>rows.filter(r=>r.quota===q).length,img=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'';
-   const head=`<div class="ph"><span>${img(S.logo)}</span><div><b>${esc(S.name)}</b><br>CLASS PROFILE – SESSION ${esc(S.year)}<br>Class: <b>${esc(cls)} ${esc(sec)}</b> &nbsp; Class Incharge: <b>${esc($('#ci').value.trim()||'________')}</b><br>Total: <b>${rows.length}</b> | Worker: ${n('Worker')} | Employee: ${n('Employee')} | Private: ${n('Private')} | Transport: ${rows.filter(r=>r.transport==='Yes').length}</div><span>${img(S.logo2)}</span></div>`;
+   const head=`<div class="ph"><span>${img(S.logo)}</span><div><b>${esc(schoolName())}</b><br>CLASS PROFILE – SESSION ${esc(S.year)}<br>Class: <b>${esc(cl(cls,sec))}</b> &nbsp; Class Incharge: <b>${esc($('#ci').value.trim()||'________')}</b><br>Total: <b>${rows.length}</b> | Worker: ${n('Worker')} | Employee: ${n('Employee')} | Private: ${n('Private')} | Transport: ${rows.filter(r=>r.transport==='Yes').length}</div><span>${img(S.logo2)}</span></div>`;
    const cols=[['roll','Roll'],['adm','Adm No'],['name','Student Name'],['father','Father Name'],['dob','Date of Birth'],['doa','Admission Date'],['bform','B-Form No'],['phone','Contact'],['address','Address'],['transport','Transport'],['route','Route']];
+   if($('#cn')?.checked)cols.splice(4,0,['cnic','Parent CNIC']);
    let html=style==='card'?'':`<table class="pl"><thead><tr><th colspan="${cols.length}" class="t">${head}</th></tr><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td>${esc(r[c[0]]||'')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
    if(style!=='list'){$('#out').textContent='Loading photos…';
     const pics=await Promise.all(rows.map(r=>getDoc(doc(db,'studentPhotos',idOf(r.adm))).then(d=>d.data()?.data,()=>'')));
@@ -86,7 +87,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
     .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.adm.localeCompare(b.adm,undefined,{numeric:true}));
-   $('#res').innerHTML=`<p>${shown.length} students</p><table><tr><th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th><th>Class</th><th>Quota</th></tr>${shown.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.adm)}</td><td><button data-v="${esc(r.adm)}">${esc(r.name)}</button></td><td>${esc(r.father)}</td><td>${esc(r.cls)}-${esc(r.sec)}</td><td>${esc(r.quota)}</td></tr>`).join('')}</table>`;
+   $('#res').innerHTML=`<p>${shown.length} students</p><table><tr><th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.adm)}</td><td><button data-v="${esc(r.adm)}">${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td>${esc(r.quota)}</td></tr>`).join('')}</table>`;
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
   };
   m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=draw);m.querySelectorAll('select').forEach(e=>e.onchange=draw);
@@ -123,7 +124,8 @@ export async function students(m,{db,S,me,esc,say,fail}){
  }
 
  function profile(r){
-  m.innerHTML=`<div class="box"><h3>${esc(r.name)}</h3><img id="pic" alt="Student photo" width="120" height="150" hidden>${staff?'<p class="noprint"><label>Add / change photo <input type="file" id="one" accept="image/*"></label></p>':''}<table>${fields.map(([k,l])=>`<tr><th>${l}</th><td>${esc(r[k]||'-')}</td></tr>`).join('')}</table><p class="noprint"><button id="bk">Back</button> ${staff?'<button class="go" id="ed">Edit</button> ':''}<button id="pr">Print / PDF</button></p></div>`;
+  m.innerHTML=`<div class="box">${cv('STUDENT PROFILE',r.name,fields.filter(f=>f[0]!=='name'&&!(f[0]==='sec'&&cl(r.cls,r.sec)===r.cls)).map(([k,l])=>[k==='cnic'?'Parent CNIC No':l,r[k]]))}${staff?'<p class="noprint"><label>Add / change photo <input type="file" id="one" accept="image/*"></label></p>':''}<p class="noprint"><button id="bk">Back</button> ${staff?'<button class="go" id="ed">Edit</button> ':''}<button id="pr">Print / PDF</button> <button id="sh">Share on WhatsApp</button></p></div>`;
+  m.querySelector('#sh').onclick=e=>share(e.target,m.querySelector('.cv'),r.name,r.phone);
   m.querySelector('#bk').onclick=list;m.querySelector('#pr').onclick=()=>print();
   const pic=m.querySelector('#pic');
   getDoc(doc(db,'studentPhotos',idOf(r.adm))).then(d=>{if(d.exists()&&d.data().data.startsWith('data:image/')){pic.src=d.data().data;pic.hidden=false}}).catch(()=>{});

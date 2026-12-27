@@ -55,9 +55,8 @@ export async function staff(m,{db,me,esc,say,fail}){
  }
 
  async function profile(r){
-  m.innerHTML=`<div class="box"><h3>${esc(r.name)}</h3><img id="pic" alt="Photo" width="120" height="150" hidden>${boss?'<p class="noprint"><label>Add / change photo <input type="file" id="one" accept="image/*"></label></p>':''}
-  <table>${F.map(([k,l])=>`<tr><th>${l}</th><td>${esc(r[k]||'-')}${(k==='dob'||k==='doa')&&words(r[k])?`<br><small>${words(r[k])}</small>`:''}</td></tr>`).join('')}</table>
-  <p class="noprint">${boss?'<button id="bk">Back</button> <button class="go" id="ed">Edit</button> ':'<button id="att">My attendance</button> '}<button id="pr">Print / PDF</button></p></div>`;
+  m.innerHTML=`<div class="box">${cv('STAFF PROFILE – CURRICULUM VITAE',r.name,F.filter(([k])=>k!=='name'&&r[k]).map(([k,l])=>[l,r[k]+((k==='dob'||k==='doa')&&words(r[k])?' ('+words(r[k])+')':'')]))}${boss?'<p class="noprint"><label>Add / change photo <input type="file" id="one" accept="image/*"></label></p>':''}<p class="noprint">${boss?'<button id="bk">Back</button> <button class="go" id="ed">Edit</button> ':'<button id="att">My attendance</button> '}<button id="pr">Print / PDF</button> <button id="sh">Share on WhatsApp</button></p></div>`;
+  m.querySelector('#sh').onclick=e=>share(e.target,m.querySelector('.cv'),r.name,r.phone);
   const $=s=>m.querySelector(s),pref=doc(db,'staffPhotos',idOf(r.emp));
   $('#pr').onclick=()=>print();
   if(boss){$('#bk').onclick=list;$('#ed').onclick=()=>form(r);

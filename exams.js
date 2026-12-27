@@ -14,8 +14,8 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  const roster=async e=>cache[e.cls+'|'+e.sec]??=(await getDocs(query(collection(db,'students'),where('cls','==',e.cls),where('sec','==',e.sec)))).docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
  const mine=(e,s)=>boss||(me.teach||[]).includes(`${e.cls}|${e.sec}|${s}`);
  const table=(head,rows)=>`<table class="grid-t"><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
- const head=(title,sub='')=>`<div style="text-align:center"><b>${esc(S.name)}</b><br>${esc(title)}<br>${esc(sub)}</div>`;
- const sign=(...a)=>`<p style="display:flex;justify-content:space-between;margin-top:32px">${a.map(x=>`<span>${x}</span>`).join('')}</p>`;
+ const head=(title,sub='')=>`<div style="text-align:center"><b>${esc(schoolName())}</b><br>${esc(title)}<br>${esc(sub)}</div>`;
+ const sign=(...a)=>`<p class="sg">${a.map(x=>`<span>${x}</span>`).join('')}</p>`;
  const show=(html,wide)=>{const b=m.querySelector('#res');b.innerHTML=`<p class="noprint"><button id="pr">Print / PDF</button> <button id="xl">Export Excel</button></p><style>@page{size:A4 ${wide?'landscape':'portrait'};margin:10mm}.grid-t td,.grid-t th{border:1px solid #888;padding:2px 5px}.pg{break-after:page}@media print{body{font-size:12px}.box{padding:0}}</style>${html}`;
   b.querySelector('#pr').onclick=()=>print();b.querySelector('#xl').onclick=()=>{const t=b.querySelector('.grid-t');t?XLSX.writeFile(XLSX.utils.table_to_book(t,{raw:true}),'exam.xlsx'):say('Nothing to export')}};
 
@@ -29,7 +29,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  .ok{color:#067a3b}.rc .m td.bad{color:#b00000}
  .sign{margin-top:auto;display:flex;justify-content:space-between;padding:0 8mm}.sign span{border-top:2px solid var(--t);width:60mm;text-align:center;font-weight:bold;font-size:12px;padding-top:4px}
  .rs th,.rs td{border:1px solid #555;padding:2px 3px;text-align:center;font-size:11px}.rs th{background:#e7f2ee}.rs td.nm{text-align:left}.rs td.bad{color:#b00000;font-weight:bold}.rs tr{break-inside:avoid}.rs thead{display:table-header-group}
- .rs .top th{background:#fff;border:0;font-size:13px}.stats{break-before:page}.stats table{margin-bottom:8px}.stats h4{margin:6px 0 2px;color:var(--t)}
+ .rs .top th{background:#fff;border:0;font-size:13px}.xst{break-before:page}.xst table{margin-bottom:8px}.xst h4{margin:6px 0 2px;color:var(--t)}
  .bw .rh h2,.bw .rh h3,.bw .pt,.bw .m th,.bw .ok,.bw .m td.bad,.bw td.bad{color:#000!important}.bw th,.bw .m tr td{background:#fff!important}.bw2 th,.bw2 .m td{border-width:0 0 1px!important}
  .rc.lh .rh>img,.rc.lh .rh>.ph,.rc.lh .school{display:none}`;
  const paint=()=>{const v=m.querySelector('#th')?.value||'#0b6b4b,#0b6b4b',[t,g]=v.startsWith('bw')?['#000','#000']:v.split(',');m.querySelectorAll('.rc,.rs').forEach(x=>{x.style.setProperty('--t',t);x.style.setProperty('--g',g);if(v.startsWith('bw'))x.classList.add('bw',v)})};
@@ -55,7 +55,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
      batch.set(doc(db,'studentHistory',idOf(r.s.adm)),{adm:r.s.adm,name:r.s.name,results},{merge:true})});await batch.commit()}catch(x){return fail(x)}
    const i=S.classes.findIndex(c=>c.name===e.cls),next=S.classes[i+1]?.name||'Passed out';
    const groups=[[`Promoted to ${next}`,rows.filter(r=>r.result==='Pass').sort((a,c)=>c.got-a.got)],[`Failed – to repeat ${e.cls}`,fails.filter(r=>!twice.has(r.s.adm))],['To be struck off – failed two sessions in a row',fails.filter(r=>twice.has(r.s.adm))]];
-   show(head(`Promotion Sheet – ${e.session}`,`Class ${e.cls} ${e.sec}`)+`<table class="grid-t">${groups.map(([t,l])=>`<tr><th colspan="7">${esc(t)} (${l.length})</th></tr><tr>${['Sr.','Roll','Adm No','Student Name','Father Name','Marks','%'].map(h=>`<th>${h}</th>`).join('')}</tr>${l.map((r,n)=>`<tr>${[n+1,r.s.roll,r.s.adm,r.s.name,r.s.father,r.got+'/'+r.max,r.pc.toFixed(1)].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}`).join('')}</table>`+sign('Class Teacher','Exam Incharge','Principal'));
+   show(head(`Promotion Sheet – ${e.session}`,`Class ${cl(e.cls,e.sec)}`)+`<table class="grid-t">${groups.map(([t,l])=>`<tr><th colspan="7">${esc(t)} (${l.length})</th></tr><tr>${['Sr.','Roll','Adm No','Student Name','Father Name','Marks','%'].map(h=>`<th>${h}</th>`).join('')}</tr>${l.map((r,n)=>`<tr>${[n+1,r.s.roll,r.s.adm,r.s.name,r.s.father,r.got+'/'+r.max,r.pc.toFixed(1)].map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}`).join('')}</table>`+sign('Class Teacher','Exam Incharge','Principal'));
   };
  }
 
@@ -74,7 +74,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
 
  function home(){
   m.innerHTML=`<div class="box noprint">${boss?`<button class="go" id="new">New exam</button> <label>School summary <select id="sm"><option value="">Select exam</option>${[...new Set(all.map(e=>e.name+' | '+e.session))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`:''}
-  <label>Class exam <select id="ex"><option value="">Select</option>${all.filter(e=>e.papers.some(p=>mine(e,p.s))).map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${e.cls} ${e.sec}${e.locked?' (locked)':''}`)}</option>`).join('')}</select></label><div id="act"></div></div><div class="box" id="res"></div>`;
+  <label>Class exam <select id="ex"><option value="">Select</option>${all.filter(e=>e.papers.some(p=>mine(e,p.s))).map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${cl(e.cls,e.sec)}${e.locked?' (locked)':''}`)}</option>`).join('')}</select></label><div id="act"></div></div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);
   if(boss){$('#new').onclick=create;$('#sm').onchange=()=>$('#sm').value&&summary($('#sm').value).catch(fail)}
   $('#ex').onchange=()=>{const e=all.find(x=>x.id===$('#ex').value);if(e)actions(e)};
@@ -84,7 +84,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   a.innerHTML=`<p><select id="sub">${e.papers.filter(p=>mine(e,p.s)).map(p=>`<option>${esc(p.s)}</option>`).join('')}</select> <button id="mk" class="go">Enter marks</button> <button id="aw">Award list</button></p>${boss?`<p><button id="st">Result statement</button> <button id="cd">Result cards</button> <select id="th"><option value="#0b6b4b,#0b6b4b">School format</option><option value="#12483f,#d99a22">Green &amp; gold</option><option value="#14315c,#c49a3a">Navy &amp; gold</option><option value="#6d1f33,#c9973f">Maroon &amp; gold</option><option value="bw1">Black &amp; white – classic</option><option value="bw2">Black &amp; white – minimal</option></select> <label>Logos <select id="lg2"><option value="2">Two</option><option value="1">One</option></select></label> <label><input type="checkbox" id="lh"> Letterhead paper</label> <label>Top and bottom space (mm) <input type="number" id="mm" value="45" min="0" max="80" style="width:70px"></label> <label>Signature space from bottom (mm) <input type="number" id="sg" value="20" min="5" max="80" style="width:70px"></label> <label><input type="checkbox" id="ph"> Photo on card</label> <label>Statement order <select id="so"><option value="roll">Roll number</option><option value="pos">Position</option></select></label> ${e.name.startsWith('Annual')?'<button id="pm">Promotion sheet</button>':''} <button id="at">Attendance sheet</button> <button id="ds">Date sheet</button> <button id="sl">Roll no. slips</button> <button id="ed">Edit setup</button> <button id="lk">${e.locked?'Unlock':'Lock'} result</button></p>`:''}`;
   const on=(id,f)=>{const b=a.querySelector(id);if(b)b.onclick=()=>Promise.resolve(f()).catch(fail)};
   const paper=()=>e.papers.find(p=>p.s===a.querySelector('#sub').value);
-  const title=`${e.name} ${e.session}`,cls=`Class ${e.cls} ${e.sec}`;
+  const title=`${e.name} ${e.session}`,cls=`Class ${cl(e.cls,e.sec)}`;
   const dated=e.papers.filter(p=>p.date);
   const sheetRows=()=>table(['Date','Time','Paper'],dated.map(p=>[p.date,p.time,p.s]));
   on('#mk',()=>entry(e,paper().s));
@@ -93,7 +93,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   on('#ds',()=>show(head(`Date Sheet – ${title}`,cls)+sheetRows()+sign('Exam Incharge','Principal')));
   on('#sl',async()=>{const l=await roster(e);show(l.map((s,i)=>`<div style="border:1px solid #000;padding:8px;margin-bottom:10px;break-inside:avoid">${head('Roll Number Slip – '+title,cls)}<p>Roll No: <b>${esc(s.roll)}</b> &nbsp; Name: ${esc(s.name)} &nbsp; Father: ${esc(s.father)}</p>${sheetRows()}</div>`).join(''))});
   on('#st',async()=>{const{rows,missing}=await results(e),P=e.papers,n=P.length+9;
-   const heading=`<h2 style="margin:0">${esc(S.name)} (RAHIM YAR KHAN)</h2>${esc(e.cls)} CLASS RESULT STATEMENT OF ${esc(e.name.toUpperCase())} EXAMINATION - SESSION ${esc(e.session)}<br>CLASS TEACHER: ${esc(e.incharge.toUpperCase())} | SECTION: ${esc(e.sec)} | NO. OF STUDENTS: ${rows.length} | NO. OF SUBJECTS: ${P.length}`;
+   const heading=`<h2 style="margin:0">${esc(schoolName())}</h2>${esc(e.cls)} CLASS RESULT STATEMENT OF ${esc(e.name.toUpperCase())} EXAMINATION - SESSION ${esc(e.session)}<br>CLASS TEACHER: ${esc(e.incharge.toUpperCase())}${cl(e.cls,e.sec)===e.cls?'':' | SECTION: '+esc(e.sec)} | NO. OF STUDENTS: ${rows.length} | NO. OF SUBJECTS: ${P.length}`;
    const tr=(a,tag='td')=>`<tr>${a.map(v=>`<${tag}>${esc(v)}</${tag}>`).join('')}</tr>`;
    const tbl=(h,body)=>`<table><tr>${h.map(x=>`<th>${esc(x)}</th>`).join('')}</tr>${body.map(r=>tr(r)).join('')}</table>`;
    const stat=P.map((p,i)=>{const v=rows.map(r=>r.subs[i]),here=v.filter(x=>x.v!=='A'&&x.v!=='-'),ok=here.filter(x=>x.pc>=e.pass).length;return{p,ok,no:here.length-ok,ab:v.filter(x=>x.v==='A').length,rate:here.length?(ok/here.length*100).toFixed(2):'-',mean:here.length?(here.reduce((a,x)=>a+ +x.v,0)/here.length).toFixed(2):'-'}});
@@ -104,8 +104,8 @@ export async function exams(m,{db,S,me,esc,say,fail}){
    <tr><th colspan="2">Subject Teacher Name</th>${P.map(p=>`<th>${esc(p.teacher||'')}</th>`).join('')}</tr><tr><th></th><th colspan="2">Total Marks</th>${P.map(p=>`<th>${p.total}</th>`).join('')}</tr>
    <tr><th></th><th>Student Name</th><th>Father Name</th>${P.map(p=>`<th>${+(p.total*e.pass/100).toFixed(1)}</th>`).join('')}</tr></thead>
    <tbody>${ordered(rows).map(r=>`<tr><td>${esc(r.s.roll)}</td><td class="nm">${esc(r.s.name)}</td><td class="nm">${esc(r.s.father)}</td>${r.subs.map(x=>`<td class="${x.v!=='-'&&x.pc<e.pass?'bad':''}">${esc(x.v)}</td>`).join('')}<td>${r.max}</td><td>${r.got}</td><td>${r.pc.toFixed(2)}</td><td class="${r.result==='Fail'?'bad':''}">${r.result.toUpperCase()}</td><td>${r.grade}</td><td>${r.pos==='-'?'----':r.pos}</td></tr>`).join('')}</tbody></table>
-   <div class="stats"><div style="text-align:center">${heading}</div><h4>TEACHER EVALUATION STATISTICS</h4><table>${[['Teacher Name',...stat.map(x=>x.p.teacher||'')],['Subject Name',...stat.map(x=>x.p.s)],['Total Marks',...stat.map(x=>x.p.total)],['Pass Students',...stat.map(x=>x.ok)],['Fail Students',...stat.map(x=>x.no)],['Absent Students',...stat.map(x=>x.ab)],['Pass %age',...stat.map(x=>x.rate)],['Mean Score',...stat.map(x=>x.mean)]].map(a=>tr(a)).join('')}</table>
-   <div style="display:flex;gap:8px;align-items:flex-start">${[['CLASS STATISTICS',tbl(['Item','Value'],[['No. of Total Students',rows.length],['No. of Pass Students',pass],['No. of Fail Students',rows.filter(r=>r.result==='Fail').length],['No. of Absent Students',absent],['No. of Appeared Students',app],['Result (%)',app?(pass/app*100).toFixed(2):'-']])],
+   <div class="xst"><div style="text-align:center">${heading}</div><h4>TEACHER EVALUATION STATISTICS</h4><table>${[['Teacher Name',...stat.map(x=>x.p.teacher||'')],['Subject Name',...stat.map(x=>x.p.s)],['Total Marks',...stat.map(x=>x.p.total)],['Pass Students',...stat.map(x=>x.ok)],['Fail Students',...stat.map(x=>x.no)],['Absent Students',...stat.map(x=>x.ab)],['Pass %age',...stat.map(x=>x.rate)],['Mean Score',...stat.map(x=>x.mean)]].map(a=>tr(a)).join('')}</table>
+   <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start">${[['CLASS STATISTICS',tbl(['Item','Value'],[['No. of Total Students',rows.length],['No. of Pass Students',pass],['No. of Fail Students',rows.filter(r=>r.result==='Fail').length],['No. of Absent Students',absent],['No. of Appeared Students',app],['Result (%)',app?(pass/app*100).toFixed(2):'-']])],
     ['EXAM RULES',tbl(['Rule'],[[`Passing marks: ${e.pass}% of each subject`],[`${e.allow+1} or more failed subjects = Grade F`],[`Overall below ${e.pass}% also fails`],['F graded students get no position'],['Only PASS students get a position; equal marks share it']])],
     ['GRADING RULE',tbl(['Grade','From'],[['A+','80%'],['A','70%'],['B','60%'],['C','50%'],['D','40%'],['F','0 to 39 %']])],
     ['GRADE-WISE EVALUATION',tbl(['Grade','Students'],[...['A+','A','B','C','D','F'].map(g=>[g,rows.filter(r=>r.grade===g).length]),['Total',rows.length]])]].map(([t,h])=>`<div style="flex:1"><h4>${t}</h4>${h}</div>`).join('')}</div>
@@ -116,9 +116,9 @@ export async function exams(m,{db,S,me,esc,say,fail}){
    const pics=m.querySelector('#ph').checked?await Promise.all(rows.map(r=>getDoc(doc(db,'studentPhotos',idOf(r.s.adm))).then(d=>d.data()?.data,()=>''))):[];
    const line=(a,b,c,d)=>`<tr><td>${a}</td><td ${c?'':'colspan="3"'}>${esc(b)}</td>${c?`<td>${c}</td><td>${esc(d)}</td>`:''}</tr>`;
    const td=(v,c='')=>`<td class="${c}">${esc(v)}</td>`;
-   show(`<style>${CSS}@page{size:A4 portrait;margin:0}.rc{padding-top:${space||10}mm;padding-bottom:${space+val('#sg')}mm}</style>`+rows.map((r,i)=>`<div class="rc${lh?' lh':''}"><div class="rh">${logo()}<div><div class="school"><h2>${esc(S.name)}</h2>Rahim Yar Khan<br>Labour Colony, Hussain Abad<br>Contact: 0685953318 &nbsp; Email: wws_rykg@yahoo.com</div><h3>${esc(e.name.toUpperCase())} EXAMINATION - SESSION ${esc(e.session)}</h3></div>${logo2()}</div>
+   show(`<style>${CSS}@page{size:A4 portrait;margin:0}.rc{padding-top:${space||10}mm;padding-bottom:${space+val('#sg')}mm}</style>`+rows.map((r,i)=>`<div class="rc${lh?' lh':''}"><div class="rh">${logo()}<div><div class="school"><h2 style="white-space:nowrap;font-size:14px">${esc(schoolName().toUpperCase())}</h2>Rahim Yar Khan<br>Labour Colony, Hussain Abad<br>Contact: 0685953318 &nbsp; Email: wws_rykg@yahoo.com</div><h3>${esc(e.name.toUpperCase())} EXAMINATION - SESSION ${esc(e.session)}</h3></div>${logo2()}</div>
    ${pics[i]?.startsWith('data:image/')?`<img src="${esc(pics[i])}" alt="" style="align-self:flex-end;width:70px;height:88px">`:''}
-   <table class="info">${line("STUDENT'S NAME:",r.s.name)}${line("FATHER'S NAME:",r.s.father)}${line('ROLL NO.:',r.s.roll,'CLASS:',e.cls+(e.sec==='A'?'':' '+e.sec))}${line('POSITION IN CLASS:',r.pos,'FIRST POSITION HOLDER PERCENTAGE:',top+'%')}${line('NO. OF STUDENTS IN CLASS:',rows.length,'CLASS TEACHER:',e.incharge)}</table>
+   <table class="info">${line("STUDENT'S NAME:",r.s.name)}${line("FATHER'S NAME:",r.s.father)}${line('ROLL NO.:',r.s.roll,'CLASS:',cl(e.cls,e.sec))}${line('POSITION IN CLASS:',r.pos,'FIRST POSITION HOLDER PERCENTAGE:',top+'%')}${line('NO. OF STUDENTS IN CLASS:',rows.length,'CLASS TEACHER:',e.incharge)}</table>
    <h3 class="pt">Progress in Subjects</h3><table class="m"><tr>${['Sr. No.','Subjects','Total Marks','Obtaining Marks','Subject Percentage','Subject Result','Subject Grade'].map(h=>`<th>${h}</th>`).join('')}</tr>${r.subs.map((x,j)=>{const none=x.v==='-',ab=x.v==='A',ok=x.pc>=e.pass,c=none||(!ab&&ok)?'':'bad';return`<tr>${td(j+1)}${td(x.s)}${td(x.total)}${td(ab?'Absent':x.v,c)}${td(none||ab?'-':x.pc.toFixed(2)+'%',c)}${td(none?'-':ab?'ABSENT':ok?'PASS':'FAIL',c||(none?'':'ok'))}${td(none||ab?'-':ok?grade(x.pc):'F')}</tr>`}).join('')}
    <tr>${`<td colspan="2">Over All Result Status</td>`}${td(r.max)}${td(r.got)}${td(r.pc.toFixed(2)+'%')}${td(r.result,r.result==='Pass'?'ok':'bad')}${td(r.grade)}</tr><tr><td colspan="3">Teacher's Remarks</td><td colspan="4">${REMARK[r.grade]||''}</td></tr></table>
    <div class="sign"><span>Class Teacher</span><span>Principal</span></div></div>`).join(''));paint()});
@@ -132,7 +132,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const p=e.papers.find(x=>x.s===subject),id=e.id+'_'+encodeURIComponent(subject).replace(/\./g,'%2E');
   const[list,snap]=await Promise.all([roster(e),getDocs(query(collection(db,'examMarks'),where('examId','==',e.id),where('cls','==',e.cls),where('sec','==',e.sec),where('subject','==',subject)))]);
   const old=snap.docs[0]?.data().marks||{},b=m.querySelector('#res');
-  b.innerHTML=`<form><h3>${esc(`${subject} – ${e.cls} ${e.sec} (total ${p.total})`)}</h3><p>Enter marks or A for absent. Blank means not entered.</p><table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" inputmode="decimal" value="${esc(old[s.adm]??'')}"></td></tr>`).join('')}</table><button class="go">Save marks</button></form>`;
+  b.innerHTML=`<form><h3>${esc(`${subject} – ${cl(e.cls,e.sec)} (total ${p.total})`)}</h3><p>Enter marks or A for absent. Blank means not entered.</p><table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" inputmode="decimal" value="${esc(old[s.adm]??'')}"></td></tr>`).join('')}</table><button class="go">Save marks</button></form>`;
   b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const marks={};
    for(const x of b.querySelectorAll('[data-i]')){const s=list[x.dataset.i],v=x.value.trim().toUpperCase();if(v==='')continue;
     if(v!=='A'&&!(+v>=0&&+v<=p.total))return say(`Roll ${s.roll}: enter 0 to ${p.total}, or A`);marks[s.adm]=v==='A'?'A':+v}
@@ -141,9 +141,10 @@ export async function exams(m,{db,S,me,esc,say,fail}){
 
  function create(){
   const slots=S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(s=>c.name+'|'+s)),b=m.querySelector('#res');
-  b.innerHTML=`<form><label>Exam <select id="nm">${NAMES.map(n=>`<option>${n}</option>`).join('')}</select></label> <label>Session <input id="ss" value="${esc(S.year)}" required></label><p>${slots.map(k=>`<label><input type="checkbox" value="${esc(k)}"> ${esc(k.replace('|',' '))}</label>`).join(' &nbsp; ')}</p><button class="go">Create</button></form>`;
+  b.innerHTML=`<form><label>Exam <select id="nm">${NAMES.map(n=>`<option>${n}</option>`).join('')}</select></label> <label>Session <input id="ss" value="${esc(S.year)}" required></label><p><label><input type="checkbox" id="al"> <b>Select all classes</b></label></p><p>${slots.map(k=>`<label><input type="checkbox" class="sl" value="${esc(k)}"> ${esc(cl(...k.split('|')))}</label>`).join(' &nbsp; ')}</p><button class="go">Create</button></form>`;
+  b.querySelector('#al').onchange=ev=>b.querySelectorAll('.sl').forEach(c=>c.checked=ev.target.checked);
   b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const name=b.querySelector('#nm').value,session=b.querySelector('#ss').value.trim(),batch=writeBatch(db),made=[];
-   b.querySelectorAll(':checked[type=checkbox]').forEach(c=>{const[cls,sec]=c.value.split('|'),id=encodeURIComponent([session,name,cls,sec].join('_')).replace(/\./g,'%2E');
+   b.querySelectorAll('.sl:checked').forEach(c=>{const[cls,sec]=c.value.split('|'),id=encodeURIComponent([session,name,cls,sec].join('_')).replace(/\./g,'%2E');
     if(all.some(x=>x.id===id))return;
     const line=(S.classSubjects||'').split('\n').find(l=>l.split(':')[0].trim()===cls);
     const subs=line?line.slice(line.indexOf(':')+1).split(',').map(x=>x.trim()).filter(Boolean):SUBJECTS.slice(0,6);
@@ -154,7 +155,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  }
  function edit(e){
   const b=m.querySelector('#res');
-  b.innerHTML=`<form><h3>${esc(`${e.name} – ${e.cls} ${e.sec}`)}</h3><label>Class teacher <input id="in" value="${esc(e.incharge)}"></label> <label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label> <label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label><p>One paper per line: Subject, total marks, date, time, subject teacher</p><textarea id="pp" rows="14" style="width:100%">${esc(e.papers.map(p=>[p.s,p.total,p.date,p.time,p.teacher||''].join(', ')).join('\n'))}</textarea><button class="go">Save setup</button></form>`;
+  b.innerHTML=`<form><h3>${esc(`${e.name} – ${cl(e.cls,e.sec)}`)}</h3><label>Class teacher <input id="in" value="${esc(e.incharge)}"></label> <label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label> <label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label><p>One paper per line: Subject, total marks, date, time, subject teacher</p><textarea id="pp" rows="14" style="width:100%">${esc(e.papers.map(p=>[p.s,p.total,p.date,p.time,p.teacher||''].join(', ')).join('\n'))}</textarea><button class="go">Save setup</button></form>`;
   b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const v=id=>b.querySelector(id).value;
    const papers=v('#pp').split('\n').filter(l=>l.trim()).map(l=>{const[s,total,date='',time='',teacher='']=l.split(',').map(x=>x.trim());return{s,total:+total,date,time,teacher}});
    if(!papers.length||papers.some(p=>!SUBJECTS.includes(p.s)||!(p.total>0)))return say('Check subject spellings and total marks');

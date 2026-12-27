@@ -1,6 +1,7 @@
 import {doc,getDocs,collection,query,where,setDoc,deleteDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 export const SUBJECTS=['Eng','Urdu','Math','G. Sci','Comp.','Isl (C)','Isl (E)','P.S','Geo & Hist.','Phy','Che','Bio','G.K','N.Q','T.Q','Health & Physical Edu.','Sociology','Statistics','Lib. Science','Education','Civics','Eco.','H.Eco','Agri','Electricity','Wood Works'];
+const TERMS=['1st Term','Mid Term','Annual','Pre-Board','December Test'];
 const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';
 
 export async function tests(m,{db,S,me,esc,say,fail}){
@@ -14,19 +15,21 @@ export async function tests(m,{db,S,me,esc,say,fail}){
  const label=k=>k.split('|').join(' – ');
  const opts=(a,first)=>`<option value="">${first}</option>`+a.map(x=>`<option value="${esc(x)}">${esc(label(x))}</option>`).join('');
  const table=(head,rows)=>`<table><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
- const show=(title,html)=>{const box=m.querySelector('#res');box.innerHTML=`<h3>${esc(S.name)}</h3><p>${esc(title)}</p>${html}<p class="noprint"><button id="pr">Print / PDF</button> <button id="xl">Export Excel</button></p>`;
+ const show=(title,html)=>{const box=m.querySelector('#res');box.innerHTML=`<h3 style="text-align:center">${esc(schoolName())}</h3><p>${esc(title)}</p>${html}<p class="noprint"><button id="pr">Print / PDF</button> <button id="xl">Export Excel</button></p>`;
   box.querySelector('#pr').onclick=()=>print();box.querySelector('#xl').onclick=()=>XLSX.writeFile(XLSX.utils.table_to_book(box.querySelector('table'),{raw:true}),'report.xlsx')};
 
  function home(){
   const month=new Date().toLocaleDateString('en-CA').slice(0,7);
-  m.innerHTML=`<div class="box noprint"><label>New test <select id="slot">${opts(slots,'Select class, section, subject')}</select></label> <button class="go" id="new">Enter marks</button></div>
-  <div class="box noprint"><label>Month <input type="month" id="mon" value="${month}"></label> <button id="list">Tests</button> <button id="sum">Summary</button> <button id="weak">Weak students</button> <button id="prog">Student progress</button></div><div class="box" id="res"></div>`;
-  const $=s=>m.querySelector(s),inMonth=()=>all.filter(t=>t.date.startsWith($('#mon').value)).sort((a,b)=>b.date.localeCompare(a.date));
-  $('#new').onclick=()=>$('#slot').value?entry($('#slot').value).catch(fail):say('Select a class and subject');
+  m.innerHTML=`<div class="box noprint"><label>Class <select id="tc"><option value="">Select class</option>${[...new Set(slots.map(k=>k.split('|').slice(0,2).join('|')))].map(k=>`<option value="${esc(k)}">${esc(cl(...k.split('|')))}</option>`).join('')}</select></label> <label>Subject <select id="tj"><option value="">Select subject</option></select></label> <button class="go" id="new">Enter marks</button></div>
+  <div class="box noprint"><label>Month <input type="month" id="mon" value="${month}"></label> <label>Term <select id="tr"><option value="">All terms</option>${TERMS.map(x=>`<option>${x}</option>`).join('')}</select></label> <label>Summary by <select id="by"><option value="subject">Subject</option><option value="class">Class</option><option value="byName">Teacher</option></select></label> <button id="list">Tests</button> <button id="sum">Summary</button> <button id="weak">Weak students</button> <button id="prog">Student progress</button></div><div class="box" id="res"></div>`;
+  const $=s=>m.querySelector(s),inMonth=()=>all.filter(t=>t.date.startsWith($('#mon').value)&&(!$('#tr').value||t.term===$('#tr').value)).sort((a,b)=>b.date.localeCompare(a.date));
+  $('#tc').onchange=()=>$('#tj').innerHTML='<option value="">Select subject</option>'+slots.filter(k=>k.startsWith($('#tc').value+'|')).map(k=>`<option>${esc(k.split('|')[2])}</option>`).join('');
+  $('#new').onclick=()=>$('#tc').value&&$('#tj').value?entry($('#tc').value+'|'+$('#tj').value).catch(fail):say('Select a class and subject');
   const listing=()=>{const l=inMonth();$('#res').innerHTML=`<p>${l.length} tests</p>`+l.map(t=>`<p><button data-t="${esc(t.id)}">${esc(t.date)} · ${esc(label([t.cls,t.sec,t.subject].join('|')))} · ${esc(t.type)}</button></p>`).join('');
    m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>sheet(all.find(t=>t.id===b.dataset.t)))};
   $('#list').onclick=listing;
-  $('#sum').onclick=()=>show('Monthly summary '+$('#mon').value,table(['Class','Section','Subject','Type','Date','Average %','Pass %'],inMonth().map(t=>{const p=Object.values(t.marks).filter(x=>x.m!=='A').map(x=>x.m/t.total*100);return[t.cls,t.sec,t.subject,t.type,t.date,p.length?(p.reduce((a,b)=>a+b,0)/p.length).toFixed(1):'-',p.length?(p.filter(x=>x>=40).length/p.length*100).toFixed(0):'-']})));
+  $('#sum').onclick=()=>{const by=$('#by').value,g={};inMonth().forEach(t=>{const k=by==='class'?cl(t.cls,t.sec):t[by];g[k]??={n:0,p:[]};g[k].n++;Object.values(t.marks).forEach(x=>x.m!=='A'&&g[k].p.push(x.m/t.total*100))});
+   show(`${$('#by').selectedOptions[0].text}-wise summary | ${$('#tr').value||'All terms'} | ${$('#mon').value||'All dates'}`,table([$('#by').selectedOptions[0].text,'Tests','Entries','Average %','Pass %'],Object.entries(g).map(([k,v])=>[k,v.n,v.p.length,v.p.length?(v.p.reduce((a,b)=>a+b,0)/v.p.length).toFixed(1):'-',v.p.length?(v.p.filter(x=>x>=40).length/v.p.length*100).toFixed(1):'-'])))};
   const totals=list=>{const o={};list.forEach(t=>Object.entries(t.marks).forEach(([adm,x])=>{if(x.m==='A')return;const k=[t.cls,t.sec,t.subject,adm].join('|');o[k]??={t,x,got:0,max:0};o[k].got+=x.m;o[k].max+=t.total}));return Object.values(o)};
   $('#weak').onclick=()=>show('Below 40% in '+$('#mon').value,table(['Class','Section','Subject','Roll','Name','%'],totals(inMonth()).filter(v=>v.got/v.max<0.4).map(v=>[v.t.cls,v.t.sec,v.t.subject,v.x.r,v.x.n,(v.got/v.max*100).toFixed(1)])));
   $('#prog').onclick=()=>{const q=prompt('Admission number');if(!q)return;const l=all.filter(t=>t.marks[q.trim()]).sort((a,b)=>a.date.localeCompare(b.date));if(!l.length)return say('No tests found');
@@ -37,7 +40,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
  function sheet(t){
   const rows=Object.values(t.marks).sort((a,b)=>(+a.r||0)-(+b.r||0));
   const ranked=rows.filter(x=>x.m!=='A').map(x=>x.m).sort((a,b)=>b-a);
-  show(`${label([t.cls,t.sec,t.subject].join('|'))} | ${t.type} test | ${t.date} | ${t.topic} | Total ${t.total} | Teacher: ${t.byName}`,
+  show(`${label([t.cls,t.sec,t.subject].join('|'))} | ${t.term||''} ${t.type} test | ${t.date} | ${t.topic} | Total ${t.total} | Teacher: ${t.byName}`,
    table(['Roll','Name','Marks','%','Grade','Position','Result'],rows.map(x=>{if(x.m==='A')return[x.r,x.n,'Absent','-','-','-','Absent'];const p=x.m/t.total*100;return[x.r,x.n,x.m,p.toFixed(1),grade(p),ranked.indexOf(x.m)+1,p>=40?'Pass':'Fail']})));
   const box=m.querySelector('#res p.noprint');
   box.insertAdjacentHTML('beforeend',' <button id="ed">Edit</button> <button id="del">Delete</button>');
@@ -51,6 +54,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
   const snap=await getDocs(query(collection(db,'students'),where('cls','==',cls),where('sec','==',sec)));
   const list=snap.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
   m.innerHTML=`<form class="box"><h3>${esc(label(slot))}</h3>
+  <label>Term<select id="te">${TERMS.map(x=>`<option ${t?.term===x?'selected':''}>${x}</option>`).join('')}</select></label>
   <label>Test type<select id="ty"><option>Weekly</option><option ${t?.type==='Monthly'?'selected':''}>Monthly</option></select></label>
   <label>Date<input type="date" id="dt" required value="${esc(t?.date||new Date().toLocaleDateString('en-CA'))}"></label>
   <label>Topic<input id="tp" value="${esc(t?.topic||'')}"></label>
@@ -63,7 +67,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
    for(const inp of m.querySelectorAll('[data-i]')){const s=list[inp.dataset.i],raw=inp.value.trim(),n=Number(raw),absent=raw.toUpperCase()==='A';
     if(!absent&&!(raw!==''&&n>=0&&n<=total))return say(`Roll ${s.roll}: enter 0 to ${total}, or A`);
     marks[s.adm]={n:s.name,r:s.roll||'',m:absent?'A':n}}
-   const data={cls,sec,subject,type:v('#ty'),date:v('#dt'),topic:v('#tp'),total,marks,by:t?.by||me.id,byName:t?.byName||me.name};
+   const data={term:v('#te'),cls,sec,subject,type:v('#ty'),date:v('#dt'),topic:v('#tp'),total,marks,by:t?.by||me.id,byName:t?.byName||me.name};
    const r=t?doc(db,'tests',t.id):doc(ref);
    try{await setDoc(r,data);t?Object.assign(t,data):all.push({id:r.id,...data});say('Test saved');home();m.querySelector('#res').innerHTML='';sheet(t||all.at(-1))}catch(x){fail(x)}};
  }
