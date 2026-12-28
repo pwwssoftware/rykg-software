@@ -5,6 +5,8 @@ const bal=b=>due(b)-(b.paid||0);
 const idOf=a=>encodeURIComponent(a).replace(/\./g,'%2E');
 const wa=p=>{const n=String(p||'').split(/[\/,;&]/)[0].replace(/\D/g,'');return n.startsWith('92')?n:n.startsWith('0')?'92'+n.slice(1):n.length===10?'92'+n:n};
 
+// adds 1 to the last group of digits, keeping zeros and any text around it
+const after=v=>v.replace(/(\d+)(\D*)$/,(m,d,t)=>String(Number(d)+1).padStart(d.length,'0')+t);
 export async function fees(m,{db,S,me,esc,say,fail}){
  if(!['admin','office'].includes(me.role)){m.innerHTML='<div class="box">Only Admin and Office can open fees.</div>';return}
  m.innerHTML='<div class="box load">Loading…</div>';
@@ -30,10 +32,9 @@ export async function fees(m,{db,S,me,esc,say,fail}){
  async function generate(){
   const all=(await getDocs(collection(db,'feeBills'))).docs.map(d=>d.data()),have=new Set(all.filter(b=>b.month===mon()).map(b=>b.adm));
   if(all.some(b=>b.month>mon()))return say('Bills already exist for a later month');
-  const H={fmt:'{YYYY}{MM}-{N}',start:1,digits:3,reset:'month',since:0,...C.ch},used=new Set(all.map(b=>b.challan));
-  const inScope=b=>(b.made||0)>=H.since&&(H.reset==='never'||(H.reset==='year'?b.month.slice(0,4)===mon().slice(0,4):b.month===mon()));
-  let seq=Math.max(H.start-1,...all.filter(inScope).map(b=>b.serial||+String(b.challan).split('-').pop()||0));
-  const nextNo=()=>{let c,tries=0;do{c=H.fmt.replace('{YYYY}',mon().slice(0,4)).replace('{YY}',mon().slice(2,4)).replace('{MM}',mon().slice(5)).replace('{N}',String(++seq).padStart(H.digits,'0'))}while(used.has(c)&&++tries<10000);used.add(c);return{challan:c,serial:seq,made:Date.now()}};
+  if(!C.ch?.next)return say('First enter the starting challan number in Fee setup');
+  const used=new Set(all.map(b=>b.challan));let cur=C.ch.next;
+  const nextNo=()=>{while(used.has(cur))cur=after(cur);const challan=cur;used.add(challan);cur=after(challan);return{challan}};
   const skipped=new Set(),list=[];
   priv.filter(s=>!have.has(s.adm)).forEach(s=>{
    const f=C.cls[s.cls]||{},fare=s.transport==='Yes'?C.routes[s.route||'No route']:0;
@@ -45,6 +46,7 @@ export async function fees(m,{db,S,me,esc,say,fail}){
   if(!list.length)return say('No new bills.'+note);
   if(!await ask(`Create ${list.length} bills for ${mon()}?${note}`))return;
   for(let i=0;i<list.length;i+=200){const b=writeBatch(db);list.slice(i,i+200).forEach(x=>b.set(doc(db,'feeBills',x.month+'_'+idOf(x.adm)),x));await b.commit()}
+  C.ch={next:cur};await setDoc(cfgRef,C);
   say('Bills created');await bills();
  }
 
@@ -133,14 +135,10 @@ export async function fees(m,{db,S,me,esc,say,fail}){
    <h3>Transport fare per month (Private students only)</h3>${routes.length?table(['Route','Fare'],routes.map(r=>[esc(r),inp('data-r',r,C.routes[r])])):'<p>No routes in student records yet.</p>'}
    <p><label>Due day of month <input type="number" id="dd" min="1" max="28" value="${C.dueDay||''}"></label> <label>Late fine (Rs) <input type="number" id="lf" min="0" value="${C.fine||''}"></label></p>
    <p><label>Bank account line on challan<br><input id="bn" style="width:100%" value="${esc(C.bank)}"></label><br><label>Title of account<br><input id="tt" style="width:100%" value="${esc(C.title)}"></label></p><button class="go">Save setup</button></form>`;
-  const H={fmt:'{YYYY}{MM}-{N}',start:1,digits:3,reset:'month',...C.ch};
-  out.insertAdjacentHTML('beforeend',`<form id="cf" class="box"><h3>Challan number</h3><p><label>Format <input id="cff" value="${esc(H.fmt)}" required></label> <small>Use {N} for the serial, and {YYYY}, {YY} or {MM} if wanted. Example: WWS/{YYYY}/{N}</small></p>
-   <p><label>Start from <input type="number" id="cfs" min="1" value="${H.start}"></label> <label>Digits <input type="number" id="cfd" min="1" max="8" value="${H.digits}"></label> <label>Restart <select id="cfr">${[['month','Every month'],['year','Every year'],['never','Never']].map(([k,v])=>`<option value="${k}" ${H.reset===k?'selected':''}>${v}</option>`).join('')}</select></label></p>
-   <button class="go">Save format</button> <button type="button" id="cfx">Reset serial now</button></form>`);
-  const saveNo=async reset=>{const v=id=>out.querySelector(id).value.trim();if(!v('#cff').includes('{N}'))return say('The format needs {N}');
-   C.ch={fmt:v('#cff'),start:+v('#cfs')||1,digits:+v('#cfd')||3,reset:v('#cfr'),since:reset?Date.now():C.ch?.since||0};try{await setDoc(cfgRef,C);say(reset?'Serial reset. Next bills start from '+C.ch.start:'Saved')}catch(x){fail(x)}};
-  out.querySelector('#cf').onsubmit=e=>{e.preventDefault();saveNo(false)};
-  out.querySelector('#cfx').onclick=async()=>{if(await ask('Restart the challan serial for new bills? Existing challans keep their numbers.'))saveNo(true)};
+  out.insertAdjacentHTML('beforeend',`<form id="cf" class="box"><h3>Challan number</h3><p><label>Next challan number <input id="cfn" value="${esc(C.ch?.next||'')}" placeholder="e.g. 1001 or WWS-0001" required></label></p><p><small>Enter it once. Each new challan continues from it automatically. To reset, type a new value and save.</small></p><button class="go">Save number</button></form>`);
+  out.querySelector('#cf').onsubmit=async e=>{e.preventDefault();const v=out.querySelector('#cfn').value.trim();if(!/\d/.test(v))return say('The challan number must contain digits');
+   try{if((await getDocs(query(collection(db,'feeBills'),where('challan','==',v)))).docs.length&&!await ask(v+' is already used. Used numbers will be skipped. Continue?'))return;
+    C.ch={next:v};await setDoc(cfgRef,C);say('Next challan will start from '+v)}catch(x){fail(x)}};
   out.querySelector('form').onsubmit=async e=>{e.preventDefault();C.cls={};C.routes={};
    out.querySelectorAll('[data-t]').forEach(x=>C.cls[x.dataset.t]={tuition:+x.value||0,admission:+out.querySelector(`[data-a="${CSS.escape(x.dataset.t)}"]`).value||0,other:+out.querySelector(`[data-o="${CSS.escape(x.dataset.t)}"]`).value||0});
    out.querySelectorAll('[data-r]').forEach(x=>C.routes[x.dataset.r]=+x.value||0);
