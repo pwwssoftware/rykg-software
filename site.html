@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>School website</title>
+<link rel="icon" href="./icon-192.png">
+<style>
+body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f2f6f4;color:#14241f}
+header{background:#0d5c46;color:#fff;text-align:center;padding:24px 16px;border-bottom:5px solid #e0a526}header img{width:90px;height:90px;object-fit:contain;background:#fff;border-radius:50%}
+main{max-width:760px;margin:auto;padding:16px}section{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;white-space:pre-wrap;overflow-wrap:break-word}h2{margin:0 0 8px;color:#0d5c46}
+</style>
+</head>
+<body>
+<header id="head"><h1>School website</h1></header>
+<main id="main"><p>Loading…</p></main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,doc,getDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const config={apiKey:"AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",authDomain:"softwarryk.firebaseapp.com",projectId:"softwarryk",storageBucket:"softwarryk.firebasestorage.app",messagingSenderId:"1090740832791",appId:"1:1090740832791:web:d8005539680cb15e2c2a52"};
+const $=s=>document.querySelector(s);
+const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+const section=(title,...parts)=>{const s=document.createElement('section');s.append(el('h2',title),...parts);$('#main').append(s)};
+try{
+ const W=(await getDoc(doc(getFirestore(initializeApp(config)),'website','main'))).data();
+ if(!W?.published)throw new Error('closed');
+ document.title=W.name;$('#head').replaceChildren();
+ if(W.logo?.startsWith('data:image/')){const i=new Image();i.src=W.logo;i.alt='';$('#head').append(i)}
+ $('#head').append(el('h1',W.name));$('#main').replaceChildren();
+ if(W.notices?.length)section('Notices',...W.notices.map(n=>{const d=document.createElement('div');d.append(el('b',n.date.split('-').reverse().join('.')+' – '+n.title),el('div',n.text));return d}));
+ for(const[k,t]of[['about','About our school'],['message','Principal’s message'],['admission','Admissions'],['timings','School timings']])if(W[k])section(t,el('div',W[k]));
+ section('Contact',el('div',[W.address,'Phone: '+W.phone,W.email&&'Email: '+W.email].filter(Boolean).join('\n')));
+}catch(e){$('#main').textContent='The website is not available right now.'}
+</script>
+</body>
+</html>

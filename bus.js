@@ -1,0 +1,51 @@
+import {doc,getDocs,collection,setDoc,deleteDoc} from "./db.js";
+import {idOf} from "./common.js";
+
+export async function bus(m,{db,S,me,esc,say,fail}){
+ m.innerHTML='<div class="box load">Loading…</div>';
+ const[st,br]=await Promise.all([getDocs(collection(db,'students')),getDocs(collection(db,'busRoutes'))]);
+ const riders=st.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active'&&s.transport==='Yes');
+ const routes=br.docs.map(d=>d.data());
+ const onRoute=name=>riders.filter(s=>(s.route||'No route').trim().toLowerCase()===name.trim().toLowerCase()).sort((a,b)=>String(a.stop).localeCompare(String(b.stop))||a.name.localeCompare(b.name));
+ const phone=p=>{const n=waNumber(p);return n?`<a href="https://wa.me/${n}" target="_blank" rel="noopener">${esc(p)}</a>`:esc(p||'-')};
+
+ function list(){
+  routes.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  const extra=[...new Set(riders.map(s=>(s.route||'No route').trim()))].filter(n=>!routes.some(r=>r.name.toLowerCase()===n.toLowerCase())).sort();
+  m.innerHTML=`<div class="box noprint"><button class="go" id="add">Add route</button> <button id="pr">Print / PDF</button></div>
+  <div class="box">${banner('Bus Service','Session '+S.year)}${chips([['Routes',routes.length],['Students using bus',riders.length],['Seats',routes.reduce((n,r)=>n+(+r.seats||0),0)]])}
+  <table class="bs"><tr><th>Route</th><th>Bus No</th><th>Driver</th><th>Driver phone</th><th>Students / seats</th><th class="noprint">Action</th></tr>${routes.map(r=>{const n=onRoute(r.name).length;return`<tr><td>${esc(r.name)}</td><td>${esc(r.bus||'-')}</td><td>${esc(r.driver||'-')}</td><td>${phone(r.phone)}</td><td>${n} / ${esc(r.seats||'-')}${+r.seats&&n>+r.seats?' <b style="color:#b3261e">Over capacity</b>':''}</td><td class="noprint"><button data-v="${esc(r.name)}">Students</button> <button data-e="${esc(r.name)}">Edit</button></td></tr>`}).join('')}</table>
+  ${extra.length?`<div class="noprint"><h3>Routes in student records without bus details</h3>${extra.map(n=>`<button data-n="${esc(n)}">${esc(n)} (${onRoute(n).length}) – add details</button> `).join('')}</div>`:''}</div>`;
+  cardify(m.querySelector('.bs'));
+  m.querySelector('#add').onclick=()=>edit();m.querySelector('#pr').onclick=()=>print();
+  m.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>edit({name:b.dataset.n}));
+  m.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>edit(routes.find(r=>r.name===b.dataset.e),true));
+  m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>students(routes.find(r=>r.name===b.dataset.v)));
+ }
+
+ function students(r){
+  const l=onRoute(r.name);
+  m.innerHTML=`<div class="box noprint"><button id="bk">Back</button> <button id="pr">Print / PDF</button> <button id="xl">Export Excel</button> <button id="sh">Share on WhatsApp</button></div><div class="box"><div class="bl" style="background:#fff;color:#000">${banner('Bus Route – '+r.name,`Bus: ${r.bus||'-'} | Driver: ${r.driver||'-'} ${r.phone||''} | Students: ${l.length}`)}${r.stops?`<p style="white-space:pre-wrap"><b>Stops and pick-up times</b>\n${esc(r.stops)}</p>`:''}<table class="grid-t"><tr><th>Sr.</th><th>Stop</th><th>Student</th><th>Father</th><th>Class</th><th>Contact</th></tr>${l.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.stop||'-')}</td><td>${esc(s.name)}</td><td>${esc(s.father||'')}</td><td>${esc(cl(s.cls,s.sec))}</td><td>${esc(s.phone||'')}</td></tr>`).join('')}</table></div></div>`;
+  m.querySelector('#bk').onclick=list;m.querySelector('#pr').onclick=()=>print();
+  m.querySelector('#xl').onclick=()=>XLSX.writeFile(XLSX.utils.table_to_book(m.querySelector('.grid-t'),{raw:true}),'bus-route.xlsx');
+  m.querySelector('#sh').onclick=e=>share(e.target,m.querySelector('.bl'),'Bus route '+r.name,r.phone);
+ }
+
+ function edit(r={},exists){
+  const inp=(l,id,v,extra='')=>`<label>${l}<input id="${id}" value="${esc(v||'')}" ${extra}></label>`;
+  m.innerHTML=`<form class="box fgrid"><h3>${exists?'Edit':'Add'} route</h3>${inp('Route name (same as in student records)','rn2',r.name,exists?'readonly':'required')}${inp('Bus number','bn2',r.bus)}${inp('Driver name','dn',r.driver)}${inp('Driver phone','dp',r.phone,'type="tel"')}${inp('Conductor / helper','cd2',r.helper)}${inp('Seats','se',r.seats,'type="number" min="1"')}
+  <label>Stops and pick-up times, one per line<textarea id="sp" rows="6">${esc(r.stops||'')}</textarea></label>
+  <div class="bar"><button class="go">Save</button> <button type="button" id="bk">Cancel</button>${exists?' <button type="button" id="del">Delete route</button>':''}</div></form>`;
+  const v=id=>m.querySelector('#'+id).value.trim();
+  m.querySelector('#bk').onclick=list;
+  m.querySelector('form').onsubmit=async e=>{e.preventDefault();
+   const x={name:v('rn2'),bus:v('bn2'),driver:v('dn'),phone:v('dp'),helper:v('cd2'),seats:v('se'),stops:v('sp')};
+   if(!x.name)return say('Enter the route name');
+   const same=routes.findIndex(y=>y.name.toLowerCase()===x.name.toLowerCase());
+   if(!exists&&same>=0)return say('This route already exists');
+   try{await setDoc(doc(db,'busRoutes',idOf(x.name)),x);same<0?routes.push(x):routes[same]=x;say('Saved');list()}catch(z){fail(z)}};
+  if(exists)m.querySelector('#del').onclick=async()=>{if(!await ask(`Delete route ${r.name}? Student records are not changed.`,{danger:true}))return;
+   try{await deleteDoc(doc(db,'busRoutes',idOf(r.name)));routes.splice(routes.indexOf(r),1);say('Deleted');list()}catch(z){fail(z)}};
+ }
+ list();
+}
