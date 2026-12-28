@@ -11,13 +11,13 @@ export async function fees(m,{db,S,me,esc,say,fail}){
  const cfgRef=doc(db,'feeConfig','main');
  const[cfgSnap,stSnap]=await Promise.all([getDoc(cfgRef),getDocs(collection(db,'students'))]);
  const C=cfgSnap.data()||{};C.cls??={};C.routes??={};
- C.bank||='B.O.P. Account # : 6510-0006-0230-0058 (0101)';C.title||='Chairman, Punjab Workers Welfare Board';
+ C.bank||='B.O.P. Account # : 6510-0006-0230-0058 (0101)';C.title||='Chairman, Punjab Workers Welfare Board';C.dueDay??=10;
  const nice=v=>new Date(v+'-01').toLocaleDateString('en-GB',{month:'long',year:'numeric'});
  const active=stSnap.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active');
  const priv=active.filter(s=>s.quota==='Private');
  const routes=[...new Set(active.filter(s=>s.transport==='Yes').map(s=>s.route||'No route'))].sort();
  const month=new Date().toLocaleDateString('en-CA').slice(0,7);
- m.innerHTML=`<div class="box noprint"><button id="t1">Bills & payments</button> <button id="t2">Monthly report</button> <button id="t3">Transport lists</button> <button id="t4">Fee setup</button>
+ m.innerHTML=`<div class="box noprint"><button id="t1">Bills & payments</button> <button id="t2">Monthly report</button> <button id="t3">Transport lists</button> <button id="t4">Fee setup</button> <button id="t5" class="go">Head office Excel</button>
   <label>Month <input type="month" id="mon" value="${month}"></label></div><div class="box" id="out"></div>`;
  const $=s=>m.querySelector(s),out=$('#out'),mon=()=>$('#mon').value;
  let tab=bills;
@@ -93,14 +93,31 @@ export async function fees(m,{db,S,me,esc,say,fail}){
   sheet('Detail of Fee Collected from Private Students',['Sr. No.','Class','No. of Students','Admission Fee','Tuition Fee','Transport Fee','Exam Fee','Fine','Arrears','Total'],[...classes.map((c,i)=>[i+1,esc(c),...sums(list.filter(b=>b.cls===c))]),['','<b>TOTAL</b>',...sums(list)]],'<p class="sg"><span>Accountant / Accounts Assistant</span><span>Principal</span></p>',true);
  }
  async function detail(){
-  const list=(await monthBills()).filter(b=>b.paid>0),total=list.reduce((a,b)=>a+b.paid,0);
-  sheet('Detail of Fee Deposit of Private Students',['Sr. No.','Name of Student','Class','Registration/Roll Number','Fee Deposited (Rs.)','Date of Deposit'],[...list.map((b,i)=>[i+1,esc(b.name),esc(cl(b.cls,b.sec)),esc(b.adm),rs(b.paid),esc(b.payments?.at(-1)?.date.split('-').reverse().join('.')||'')]),['','<b>TOTAL</b>','','',rs(total),'']],'<p>Enclose deposited fee vouchers in sequence.</p><p class="sg"><span>Accountant / Accounts Assistant</span><span>Principal</span></p>',false);
+  const list=await monthBills(),total=list.reduce((a,b)=>a+due(b),0),got=list.reduce((a,b)=>a+(b.paid||0),0);
+  sheet('Detail of Fee Deposit of Private Students',['Sr. No.','Name of Student','Class','Registration/Roll Number','Monthly Fee Details / Due Amount (Rs.)','Date of Deposit'],[...list.map((b,i)=>[i+1,esc(b.name),esc(cl(b.cls,b.sec)),esc(b.adm),rs(due(b)),esc(paidOn(b))]),['','<b>TOTAL</b>','','',rs(total),'']],`<p>Total deposited: Rs. ${rs(got)}</p>`+'<p>Enclose deposited fee vouchers in sequence.</p><p class="sg"><span>Accountant / Accounts Assistant</span><span>Principal</span></p>',false);
+ }
+
+ const paidOn=b=>b.payments?.at(-1)?.date.split('-').reverse().join('.')||'';
+
+ // one workbook with the four lists of the head office proforma
+ async function proforma(){
+  const list=await monthBills();if(!list.length)return say('No bills for this month. Create them first.');
+  const dueOn=C.dueDay?String(C.dueDay).padStart(2,'0')+'.'+mon().slice(5)+'.'+mon().slice(0,4):'';
+  const who=b=>[cl(b.cls,b.sec),b.name,b.father,b.adm,nice(b.month)],amounts=b=>[b.admission||0,b.tuition||0,b.transport||0,b.fine||0,b.other||0];
+  const wb=XLSX.utils.book_new(),add=(name,rows,widths)=>{const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=widths.map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,ws,name)};
+  add('PVT STUDENTS',[['Class:','Student Name:','Father’s Name:','Admission #:','Month:','School Name','Admission Fee','Tuition Fee','Transport Fee','Fine','Examination Fee','Arrears','Discount','Due Date:'],...list.map(b=>[...who(b),S.name,...amounts(b),b.arrears||0,b.discount||0,dueOn])],[10,24,24,14,16,44,14,12,13,8,15,10,10,12]);
+  add('Voucher',[['Class','Student Name','Father Name','Admission No','Month','Challan No','Admission Fee','Tuition Fee','Transport Fee','Fine','Exam Fee','Arrears','Discount','Total'],...list.map(b=>[...who(b),b.challan,...amounts(b),b.arrears||0,b.discount||0,due(b)])],[10,24,24,14,16,14,14,12,13,8,10,10,10,10]);
+  const sums=l=>{const t=[0,0,0,0,0,0];l.forEach(b=>split(b).forEach((v,i)=>t[i]+=v));const[ar,ad,tu,tr,ex,fi]=t;return[l.filter(b=>b.paid>0).length,ad,tu,tr,ex,fi,ar,ad+tu+tr+ex+fi+ar]};
+  add('Summary',[[S.name],['Detail of Fee Collected from Private Students'],['For the month of '+nice(mon())],['Sr. No.','Class','No. of Students','Admission Fee','Tuition Fee','Transport Fee','Exam Fee','Fine','Arrears','Total'],...[...new Set(list.map(b=>b.cls))].map((c,i)=>[i+1,c,...sums(list.filter(b=>b.cls===c))]),['','TOTAL',...sums(list)],[],[],['','Accountant / Accounts Assistant','','','','','','','Principal']],[8,12,16,14,12,13,10,8,10,10]);
+  add('Students wise',[[S.name],[],['Detail of Fee Deposit of Private Students for the month of '+nice(mon())],[],['Sr. No.','Name of Student','Class','Registration/Roll Number','Monthly fee details/due amount','Date of Deposit'],...list.map((b,i)=>[i+1,b.name,cl(b.cls,b.sec),b.adm,due(b),paidOn(b)]),['TOTAL','','','',list.reduce((a,b)=>a+due(b),0)],[],['Enclose deposited fee vouchers in sequence'],[],['Accountant / Accounts Assistant','','','','','Principal']],[8,26,10,24,30,16]);
+  XLSX.writeFile(wb,'private-students-fee-'+mon()+'.xlsx');
  }
 
  async function transport(){
-  out.innerHTML=`<div class="noprint"><select id="rt"><option value="">All routes</option>${routes.map(r=>`<option>${esc(r)}</option>`).join('')}</select></div><div id="tl"></div>${tools}`;
+  const riders=active.filter(s=>s.transport==='Yes'),fare=s=>s.quota==='Private'?C.routes[s.route||'No route']||0:0;
+  out.innerHTML=`<div class="noprint"><select id="rt"><option value="">All routes</option>${routes.map(r=>`<option>${esc(r)}</option>`).join('')}</select></div><div id="tl"></div>${tools}<div class="noprint"><h3>Route summary</h3>${table(['Route','Students','Worker','Employee','Private','Private fare per month (Rs.)'],routes.map(r=>{const l=riders.filter(s=>(s.route||'No route')===r),n=q=>l.filter(s=>s.quota===q).length;return[esc(r),l.length,n('Worker'),n('Employee'),n('Private'),rs(l.reduce((a,s)=>a+fare(s),0))]}))}</div>`;
   const draw=()=>{const r=out.querySelector('#rt').value,l=active.filter(s=>s.transport==='Yes'&&(!r||(s.route||'No route')===r)).sort((a,b)=>String(a.route).localeCompare(String(b.route))||String(a.stop).localeCompare(String(b.stop))||a.name.localeCompare(b.name));
-   out.querySelector('#tl').innerHTML=banner('Transport List – '+(r||'All routes'),'Students: '+l.length)+table(['Sr.','Route','Stop','Student','Father','Class','Contact','Category'],l.map((s,i)=>[i+1,esc(s.route||'No route'),esc(s.stop||''),esc(s.name),esc(s.father||''),esc(cl(s.cls,s.sec)),esc(s.phone||''),esc(s.quota||'')]))};
+   out.querySelector('#tl').innerHTML=banner('Transport List – '+(r||'All routes'),'Students: '+l.length)+table(['Sr.','Route','Stop','Student','Father','Class','Contact','Category','Fare (Rs.)'],l.map((s,i)=>[i+1,esc(s.route||'No route'),esc(s.stop||''),esc(s.name),esc(s.father||''),esc(cl(s.cls,s.sec)),esc(s.phone||''),esc(s.quota||''),s.quota==='Private'?rs(fare(s)):'-']))};
   out.querySelector('#rt').onchange=draw;draw();bind();
  }
 
@@ -116,6 +133,6 @@ export async function fees(m,{db,S,me,esc,say,fail}){
    C.dueDay=+out.querySelector('#dd').value||0;C.fine=+out.querySelector('#lf').value||0;C.bank=out.querySelector('#bn').value.trim();C.title=out.querySelector('#tt').value.trim();
    try{await setDoc(cfgRef,C);say('Saved')}catch(x){fail(x)}};
  }
- $('#t1').onclick=()=>run(bills);$('#t2').onclick=()=>run(report);$('#t3').onclick=()=>run(transport);$('#t4').onclick=()=>run(setup);$('#mon').onchange=()=>run(tab);
+ $('#t1').onclick=()=>run(bills);$('#t2').onclick=()=>run(report);$('#t3').onclick=()=>run(transport);$('#t4').onclick=()=>run(setup);$('#t5').onclick=()=>proforma().catch(fail);$('#mon').onchange=()=>run(tab);
  run(Object.keys(C.cls).length?bills:setup);
 }

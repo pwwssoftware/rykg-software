@@ -54,6 +54,7 @@ const tests=async(...a)=>(await import('./tests.js')).tests(...a);
 const exams=async(...a)=>(await import('./exams.js')).exams(...a);
 const timetable=async(...a)=>(await import('./timetable.js')).timetable(...a);
 import {clearCache} from './db.js';
+import {fees} from './fees.js';
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 const IC={home:'layout-dashboard',students:'graduation-cap',staff:'briefcase',tests:'clipboard-list',exams:'bar-chart-3',timetable:'calendar-days',ttview:'calendar-days',marks:'pencil',myprofile:'user',fees:'wallet',bus:'bus',letters:'mail',messages:'message-circle',website:'globe',users:'users',settings:'settings',tabman:'layout-grid'};
 const ico=n=>`<i data-lucide="${n}"></i>`,icons=()=>window.lucide?.createIcons();
@@ -145,6 +146,7 @@ function render(){
  }else if(page==='users'&&admin)users(m).catch(fail);
  else if(page==='students'&&visible().some(x=>x.id==='students'))students(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='staff'&&visible().some(x=>x.id==='staff'))||page==='myprofile')staff(m,{db,me,esc,say,fail}).catch(fail);
+ else if(page==='fees'&&visible().some(x=>x.id==='fees'))fees(m,{db,S,me,esc,say,fail}).catch(fail);
  else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='exams'&&visible().some(x=>x.id==='exams'))||page==='marks')exams(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||page==='ttview')timetable(m,{db,me,esc,say,fail}).catch(fail);
