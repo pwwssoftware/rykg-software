@@ -81,3 +81,11 @@ form.fgrid>label:has(textarea),form.fgrid>p{grid-column:1/-1}form.fgrid textarea
 @media screen and (max-width:800px){.tt{min-width:520px}#res{overflow-x:auto}}
 /* photo thumbnails in the student list */
 .who s.has{width:40px;height:50px;border-radius:8px;overflow:hidden;vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact}.who s img{width:100%;height:100%;object-fit:cover}
+/* phone: logo and school name on one row, buttons on the next */
+@media screen and (max-width:800px){
+ header{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+ header #mn{display:none}
+ header img{flex:none;width:52px;height:52px}
+ header h1{flex:1 1 calc(100% - 64px);min-width:0;font-size:18px;line-height:1.3}
+ header span{margin-inline-end:auto}
+}

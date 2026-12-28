@@ -106,10 +106,25 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  }
 
  function home(){
-  m.innerHTML=`<div class="box noprint">${boss?`<button class="go" id="new">New exam</button> <button id="rpt">Generate reports</button> <label>School summary <select id="sm"><option value="">Select exam</option>${[...new Set(all.map(e=>e.name+' | '+e.session))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`:''}
-  <label>Class exam <select id="ex"><option value="">Select</option>${all.filter(e=>e.papers.some(p=>mine(e,p.s))).map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${cl(e.cls,e.sec)}${e.locked?' (locked)':''}`)}</option>`).join('')}</select></label><div id="act"></div></div><div class="box" id="res"></div>`;
+  const live=all.filter(e=>!e.hidden);
+  m.innerHTML=`<div class="box noprint">${boss?`<button class="go" id="new">New exam</button> <button id="rpt">Generate reports</button> <label>School summary <select id="sm"><option value="">Select exam</option>${[...new Set(live.map(e=>e.name+' | '+e.session))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`:''}
+  <label>Class exam <select id="ex"><option value="">Select</option>${live.filter(e=>e.papers.some(p=>mine(e,p.s))).map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${cl(e.cls,e.sec)}${e.locked?' (locked)':''}`)}</option>`).join('')}</select></label><div id="act"></div></div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);
   if(boss){$('#new').onclick=create;$('#rpt').onclick=reports;$('#sm').onchange=()=>$('#sm').value&&summary($('#sm').value).catch(fail)}
+  if(boss&&all.length){
+   const terms=[...new Set(all.map(e=>e.name+' | '+e.session))],of=k=>all.filter(e=>e.name+' | '+e.session===k);
+   $('#res').insertAdjacentHTML('beforebegin',`<details class="box noprint" id="mg"><summary>Manage exams (hide or delete)</summary>${terms.map((k,i)=>{const h=of(k).every(e=>e.hidden);return`<p><b>${esc(k)}</b> (${of(k).length} classes${h?', hidden':''}) <button data-h="${i}">${h?'Show':'Hide'}</button> <button class="go danger" data-d="${i}">Delete</button></p>`}).join('')}<p><select id="one"><option value="">Or delete one class exam…</option>${all.map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${cl(e.cls,e.sec)}`)}</option>`).join('')}</select></p></details>`);
+   const again=()=>{home();m.querySelector('#mg')?.setAttribute('open','')};
+   m.querySelectorAll('[data-h]').forEach(b=>b.onclick=async()=>{const list=of(terms[b.dataset.h]),hidden=!list.every(e=>e.hidden),batch=writeBatch(db);
+    list.forEach(e=>batch.set(doc(db,'exams',e.id),{hidden},{merge:true}));try{b.disabled=true;await batch.commit();list.forEach(e=>e.hidden=hidden);again()}catch(x){fail(x)}});
+   const remove=async(list,label)=>{if(await ask(`Permanently delete ${label} with all its marks and results? Type DELETE to confirm.`,{input:true,danger:true})!=='DELETE')return;
+    try{for(const e of list){const marks=(await getDocs(query(collection(db,'examMarks'),where('examId','==',e.id)))).docs;
+      for(let i=0;i<marks.length;i+=100){const b=writeBatch(db);marks.slice(i,i+100).forEach(d=>b.delete(d.ref));await b.commit()}
+      const b=writeBatch(db);b.delete(doc(db,'exams',e.id));await b.commit();all.splice(all.indexOf(e),1)}
+     say('Deleted')}catch(x){fail(x)}again()};
+   m.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>remove(of(terms[b.dataset.d]),terms[b.dataset.d]));
+   $('#one').onchange=()=>{const e=all.find(x=>x.id===$('#one').value);if(e)remove([e],`${e.name} ${e.session}, class ${cl(e.cls,e.sec)}`)};
+  }
   $('#ex').onchange=()=>{const e=all.find(x=>x.id===$('#ex').value);if(e)actions(e)};
   $('#act').insertAdjacentHTML('beforebegin',`<div class="xcards">${[...$('#ex').options].slice(1).map(o=>{const e=all.find(x=>x.id===o.value);return`<button data-ex="${esc(e.id)}"><b>${esc('Class '+cl(e.cls,e.sec))}</b>${esc(e.name+' '+e.session)}<small>${e.locked?'🔒 Locked':'Open'} · ${e.papers.length} subjects</small></button>`}).join('')}</div>`);
   m.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{m.querySelectorAll('[data-ex]').forEach(x=>x.classList.toggle('on',x===b));$('#ex').value=b.dataset.ex;$('#ex').onchange()});
