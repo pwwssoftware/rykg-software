@@ -14,7 +14,7 @@ export async function replacement({res,D,db,me,esc,say,fail}){
 
  function proforma(a){
   out.innerHTML=a?`<div class="ttp" style="background:#fff;color:#000">${banner(D.repTitle||'Replacement Periods',a.date.split('-').reverse().join('.')+' | Teachers on leave: '+a.leave.join(', '))}${table(['Period','Class','Subject','Teacher on leave','Replacement teacher','Signature'],a.slots.map(s=>[s.p,esc(cl(...s.cls.split('|'))),esc(s.subject),esc(s.absent),esc(s.sub||'—'),'']))}<p>${esc(D.repNote||'')}</p><p class="sg"><span>Time Table In-charge</span><span>Principal</span></p></div>${tools}`:'<p>No replacement sheet saved for this date.</p>';
-  if(a)bind();
+  if(a){bind();if(edit)send(a).catch(fail)}
  }
 
  async function day(){
@@ -34,30 +34,61 @@ export async function replacement({res,D,db,me,esc,say,fail}){
   if(saved){slots(date,dn,saved.leave,saved);proforma(saved)}
  }
 
+ // time of a period on that weekday
+ const when=(p,dn)=>{let t=(dn===5?D.timings.startFri:D.timings.startMT).split(':').reduce((h,m)=>h*60+ +m,0);const f=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+  for(const r of D.timings.rows){const len=+(dn===5?r.fr:r.mt)||0;if(r.label===String(p))return f(t)+'–'+f(t+len);t+=len}return ''};
+ // fairest free teacher: fewest periods overall, then fewest today, then the one who covered longest ago
+ const lastDate=(t,date)=>all.reduce((d,a)=>a.date!==date&&a.date>d&&a.slots.some(x=>x.sub===t)?a.date:d,'');
+ const best=(list,n,today,date)=>[...list].sort((a,b)=>(n[a]||0)-(n[b]||0)||(today[a]||0)-(today[b]||0)||lastDate(a,date).localeCompare(lastDate(b,date))||a.localeCompare(b))[0]||'';
+
  function slots(date,dn,leave,saved){
   if(!leave.length)return say('Tick the teachers on leave');
   const away=new Set(leave.map(keyName)),busy=Array.from({length:NP},()=>new Set()),list=[];
   const last=dn===5&&D.timings.rows.some(r=>r.label===String(NP)&&(r.fr===null||r.fr===''))?NP-1:NP;
   D.classes.forEach(c=>{for(let p=0;p<last;p++)parseCell(c.cells[p]).forEach(e=>{if(!e.teacher||dn<e.from||dn>e.to)return;busy[p].add(keyName(e.teacher));
-   if(away.has(keyName(e.teacher)))list.push({p:p+1,cls:c.name+'|A',subject:e.subject,absent:e.teacher,sub:''})})});
+   if(away.has(keyName(e.teacher)))list.push({p:p+1,cls:c.name+'|A',subject:e.subject,absent:e.teacher,sub:'',declined:[]})})});
   list.sort((a,b)=>a.p-b.p);
-  const n=counts(date),taken=Array.from({length:NP},()=>new Set()),free=s=>D.teachers.map(t=>t.short).filter(t=>!away.has(keyName(t))&&!busy[s.p-1].has(keyName(t)));
-  list.forEach(s=>{const old=saved?.slots.find(x=>x.p===s.p&&x.cls===s.cls&&x.absent===s.absent);
-   const pick=old?old.sub:free(s).filter(t=>!taken[s.p-1].has(t)).sort((a,b)=>(n[a]||0)-(n[b]||0))[0]||'';
-   s.sub=pick;if(pick){taken[s.p-1].add(pick);n[pick]=(n[pick]||0)+1}});
+  const n=counts(date),today={},taken=Array.from({length:NP},()=>new Set());
+  const free=x=>D.teachers.map(t=>t.short).filter(t=>!away.has(keyName(t))&&!busy[x.p-1].has(keyName(t)));
+  const give=(x,t)=>{x.sub=t;if(t){taken[x.p-1].add(t);n[t]=(n[t]||0)+1;today[t]=(today[t]||0)+1}};
+  list.forEach(x=>{const old=saved?.slots.find(o=>o.p===x.p&&o.cls===x.cls&&o.absent===x.absent);if(old){x.declined=old.declined||[];give(x,old.sub)}});
+  // periods with the fewest free teachers are filled first
+  list.filter(x=>!x.sub).sort((a,b)=>free(a).length-free(b).length).forEach(x=>give(x,best(free(x).filter(t=>!taken[x.p-1].has(t)&&!x.declined.includes(t)),n,today,date)));
   const box=body.querySelector('#sl');
-  box.innerHTML=list.length?table(['Period','Class','Subject','On leave','Replacement (periods so far)'],list.map((s,i)=>[s.p,esc(cl(...s.cls.split('|'))),esc(s.subject),esc(s.absent),`<select data-i="${i}"><option value="">— none —</option>${free(s).map(t=>`<option value="${esc(t)}" ${t===s.sub?'selected':''}>${esc(t)} (${counts(date)[t]||0})</option>`).join('')}</select>`]))+`<p><label>Sheet heading <input id="ti" value="${esc(D.repTitle||'Replacement Periods')}"></label></p><p><label>Note printed on the sheet<br><input id="no" style="width:100%" value="${esc(D.repNote||'')}"></label></p><button class="go" id="sv">Save replacement sheet</button>`:'<p>These teachers have no periods on this day.</p>';
+  box.innerHTML=list.length?table(['Period','Class','Subject','On leave','Replacement (periods so far)','Not taken?'],list.map((x,i)=>[x.p,esc(cl(...x.cls.split('|'))),esc(x.subject),esc(x.absent),`<select data-i="${i}"><option value="">— none —</option>${free(x).map(t=>`<option value="${esc(t)}" ${t===x.sub?'selected':''}>${esc(t)} (${counts(date)[t]||0})</option>`).join('')}</select>${x.declined.length?`<br><small>Did not take: ${esc(x.declined.join(', '))}</small>`:''}`,`<button data-d="${i}">Give to next</button>`]))+`<p><label>Sheet heading <input id="ti" value="${esc(D.repTitle||'Replacement Periods')}"></label></p><p><label>Note printed on the sheet<br><input id="no" style="width:100%" value="${esc(D.repNote||'')}"></label></p><button class="go" id="sv">Save replacement sheet</button>`:'<p>These teachers have no periods on this day.</p>';
   if(!list.length)return;
-  box.querySelector('#sv').onclick=async()=>{
-   box.querySelectorAll('[data-i]').forEach(x=>list[x.dataset.i].sub=x.value);
-   if(new Set(list.filter(s=>s.sub).map(s=>s.p+s.sub)).size!==list.filter(s=>s.sub).length)return say('One teacher is given two classes in the same period');
+  const read=()=>box.querySelectorAll('[data-i]').forEach(e=>list[e.dataset.i].sub=e.value);
+  const save=async()=>{
+   if(new Set(list.filter(x=>x.sub).map(x=>x.p+x.sub)).size!==list.filter(x=>x.sub).length)return say('One teacher is given two classes in the same period');
    const a={date,leave,slots:list,by:me.name};
    D.repTitle=box.querySelector('#ti').value.trim();D.repNote=box.querySelector('#no').value.trim();
-   try{await setDoc(doc(db,'replacements',date),a);await setDoc(doc(db,'timetable','main'),D);const i=all.findIndex(x=>x.date===date);i<0?all.push(a):all[i]=a;say('Saved');proforma(a)}catch(x){fail(x)}};
+   try{await setDoc(doc(db,'replacements',date),a);await setDoc(doc(db,'timetable','main'),D);const i=all.findIndex(o=>o.date===date);i<0?all.push(a):all[i]=a;say('Saved');slots(date,dn,leave,a);proforma(a)}catch(e){fail(e)}};
+  box.querySelector('#sv').onclick=()=>{read();save()};
+  box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{read();const x=list[b.dataset.d];if(!x.sub)return say('No teacher is assigned');
+   x.declined.push(x.sub);const used=list.filter(o=>o!==x&&o.p===x.p).map(o=>o.sub),day={};list.forEach(o=>o!==x&&o.sub&&(day[o.sub]=(day[o.sub]||0)+1));
+   const tot=counts(date);Object.entries(day).forEach(([t,v])=>tot[t]=(tot[t]||0)+v);
+   x.sub=best(free(x).filter(t=>!used.includes(t)&&!x.declined.includes(t)),tot,day,date);
+   say(x.sub?'Given to '+x.sub:'No other free teacher');save()});
+ }
+
+ // slip and WhatsApp message for each assigned teacher
+ async function send(a){
+  D.phones??={};
+  try{const st=(await getDocs(collection(db,'staff'))).docs.map(d=>d.data()),w=v=>String(v).toLowerCase().replace(/\b(ms|mrs|miss|mr)\b\.?/g,'').split(/\s+/).filter(Boolean);
+   D.teachers.forEach(t=>{const hit=st.filter(p=>w(t.short).every(k=>w(p.name).includes(k)));if(!D.phones[t.short]&&hit.length===1&&hit[0].phone)D.phones[t.short]=hit[0].phone})}catch{}
+  const names=[...new Set(a.slots.map(x=>x.sub).filter(Boolean))],dn=new Date(a.date+'T12:00').getDay(),nice=a.date.split('-').reverse().join('.');
+  const mine=t=>a.slots.filter(x=>x.sub===t),num=t=>{const d=String(D.phones[t]||'').split(/[\/,;&]/)[0].replace(/\D/g,'');return d.startsWith('0')?'92'+d.slice(1):d.length===10?'92'+d:d};
+  const link=t=>'https://wa.me/'+num(t)+'?text='+encodeURIComponent(`${schoolName()}\nReplacement periods on ${nice}\nDear ${t}, please take:\n${mine(t).map(x=>`Period ${x.p} (${when(x.p,dn)}), Class ${cl(...x.cls.split('|'))}, ${x.subject}, in place of ${x.absent}`).join('\n')}\nPlease confirm. Thank you.`);
+  out.insertAdjacentHTML('beforeend',`<div class="noprint"><h3>Send to assigned teachers</h3>${table(['Teacher','Periods','WhatsApp number','Send'],names.map((t,i)=>[esc(t),mine(t).map(x=>x.p).join(', '),`<input data-ph="${i}" value="${esc(D.phones[t]||'')}" inputmode="tel">`,`<a data-w="${i}" target="_blank" rel="noopener" href="${link(t)}">WhatsApp message</a> <button data-s="${i}">PDF slip</button>`]))}<div id="slip"></div></div>`);
+  out.querySelectorAll('[data-ph]').forEach(e=>e.onchange=async()=>{const t=names[e.dataset.ph];D.phones[t]=e.value.trim();out.querySelector(`[data-w="${e.dataset.ph}"]`).href=link(t);try{await setDoc(doc(db,'timetable','main'),D)}catch(x){fail(x)}});
+  out.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const t=names[b.dataset.s],box=out.querySelector('#slip');
+   box.innerHTML=`<div style="background:#fff;color:#000;padding:8px">${banner('Replacement Slip – '+nice,'Teacher: '+t)}${table(['Period','Time','Class','Subject','In place of','Signature'],mine(t).map(x=>[x.p,when(x.p,dn),esc(cl(...x.cls.split('|'))),esc(x.subject),esc(x.absent),'']))}<p>${esc(D.repNote||'')}</p></div><button id="ss">Share PDF on WhatsApp</button>`;
+   box.querySelector('#ss').onclick=e=>share(e.target,box.firstElementChild,'Replacement '+t+' '+nice,D.phones[t]);box.scrollIntoView()});
  }
 
  $('#rd').onchange=()=>day().catch(fail);
  $('#rec').onclick=()=>{const mo=$('#rm').value,n={};all.filter(a=>a.date.startsWith(mo)).forEach(a=>a.slots.forEach(s=>s.sub&&(n[s.sub]??=[]).push(a.date.slice(8)+' (P'+s.p+')')));
-  body.innerHTML='';out.innerHTML=`<div class="ttp" style="background:#fff;color:#000">${banner('Replacement Record',mo)}${table(['Teacher','Periods','Dates (period)'],D.teachers.map(t=>t.short).sort((a,b)=>(n[b]?.length||0)-(n[a]?.length||0)).map(t=>[esc(t),n[t]?.length||0,esc((n[t]||[]).join(', '))]))}</div>${tools}`;bind()};
+  body.innerHTML='';const tot=counts('');
+  out.innerHTML=`<div class="ttp" style="background:#fff;color:#000">${banner('Replacement Record',mo)}${table(['Teacher','This month','Total so far','Dates (period)'],D.teachers.map(t=>t.short).sort((a,b)=>(n[b]?.length||0)-(n[a]?.length||0)).map(t=>[esc(t),n[t]?.length||0,tot[t]||0,esc((n[t]||[]).join(', '))]))}</div>${tools}`;bind()};
  await day();
 }
