@@ -205,7 +205,7 @@ async function users(m){
 
 function settings(m){
  m.innerHTML=`<form class="box fgrid"><label>School name<input id="sn" value="${esc(S.name)}" required></label>
- <label>Address<input id="sad" value="${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}"></label><label>Phone<input id="sph" value="${esc(S.phone||'0685953318')}"></label>
+ <label>Address<input id="sad" value="${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}"></label><label>City<input id="sct" value="${esc(S.city??'Rahim Yar Khan')}"></label><label>Phone<input id="sph" value="${esc(S.phone||'0685953318')}"></label>
  <label>Session<input id="sy" value="${esc(S.year)}" dir="ltr"></label>
  <label>Logo<input id="sl" type="file" accept="image/*"></label>
  <label>Second logo<input id="sl2" type="file" accept="image/*"></label>
@@ -213,7 +213,7 @@ function settings(m){
  <label>Subjects per class (optional), e.g. VI: Eng, Urdu, Math<textarea id="cs" rows="14">${esc(S.classSubjects||'')}</textarea></label>
  <button class="go">Save</button></form>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();try{
-  S.classSubjects=$('#cs').value;S.address=$('#sad').value;S.phone=$('#sph').value;S.name=$('#sn').value;S.year=$('#sy').value;
+  S.classSubjects=$('#cs').value;S.address=$('#sad').value;S.city=$('#sct').value.trim();S.phone=$('#sph').value;S.name=$('#sn').value;S.year=$('#sy').value;
   S.classes=$('#sc').value.split('\n').filter(l=>l.trim()).map(l=>{const[n,...r]=l.split(':');return{name:n.trim(),sections:r.join(':').trim()||'A'}});
   const f=$('#sl').files[0];
   if(f){const img=await createImageBitmap(f),k=200/Math.max(img.width,img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo=c.toDataURL('image/png')}

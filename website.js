@@ -119,7 +119,7 @@ export async function website(m,{db,S,esc,say,fail}){
      const best=top.length&&rows.find(r=>r.result==='Pass'&&r.got===top[0]).pc;
      rows.forEach(r=>{r.top=best||'';r.remark=REMARK[r.grade]||'';if(r.result==='Pass')r.pos=ord(top.indexOf(r.got)+1);docs.push(r)});
      if(rows.length)classes.push(label)}
-    return publish(session,exam,docs,classes,{school:S.name,city:'',address:S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan',contact:S.phone||'0685953318',email:W.email||'',left:S.logo||'',right:S.logo2||''})})};
+    return publish(session,exam,docs,classes,{school:S.name,city:S.city||'',address:S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan',contact:S.phone||'0685953318',email:W.email||'',left:S.logo||'',right:S.logo2||''})})};
  }
  // the list of published records is kept in a document only the admin can read
  const idsOf=async r=>r.ids||((await getDoc(doc(db,'website',r.index))).data()?.ids)||[];
@@ -148,7 +148,7 @@ export async function website(m,{db,S,esc,say,fail}){
   if(!await ask(`Publish ${x.exam} – ${x.session}: ${x.rows.length} students, classes ${classes.join(', ')}.${x.pending?` ${x.pending} student(s) with missing marks are left out.`:''}${replaces?' This REPLACES the published result of the same name.':''}`))return;
   run(input,async()=>{
    addBforms(x.rows,(await getDocs(collection(db,'students'))).docs.map(d=>d.data()));
-   return publish(x.session,x.exam,x.rows,classes,x.head)});
+   return publish(x.session,x.exam,x.rows,classes,{...x.head,city:S.city||x.head.city})});
  }
  async function inbox(out){
   const list=(await getDocs(collection(db,'inquiries'))).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
