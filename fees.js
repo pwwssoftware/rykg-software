@@ -22,12 +22,18 @@ export async function fees(m,{db,S,me,esc,say,fail}){
  m.innerHTML=`<div class="box noprint"><button id="t1">Bills & payments</button> <button id="t2">Monthly report</button> <button id="t3">Transport lists</button> <button id="t4">Fee setup</button> <button id="t5" class="go">Head office Excel</button>
   <label>Month <input type="month" id="mon" value="${month}"></label></div><div class="box" id="out"></div>`;
  const $=s=>m.querySelector(s),out=$('#out'),mon=()=>$('#mon').value;
- let tab=bills;
+ let tab=bills,klass='';
+ // vouchers are listed and numbered class by class, in the order the classes have in Settings
+ const roll=new Map(stSnap.docs.map(d=>[d.data().adm,d.data().roll]));
+ const ci=c=>{const i=S.classes.findIndex(x=>x.name===c);return i<0?999:i};
+ const num=(x,y)=>String(x||'').localeCompare(String(y||''),undefined,{numeric:true,sensitivity:'base'});
+ const txt=(x,y)=>num(String(x||'').trim(),String(y||'').trim());
+ const order=(a,b)=>ci(a.cls)-ci(b.cls)||txt(a.cls,b.cls)||txt(a.sec,b.sec)||(C.order==='adm'?num(a.adm,b.adm):C.order==='roll'?num(roll.get(a.adm)??9e9,roll.get(b.adm)??9e9):0)||txt(a.name,b.name)||txt(a.father,b.father)||num(a.adm,b.adm);
  const run=f=>{tab=f;f().catch(fail)};
  const table=(h,rows)=>`<table class="grid-t" style="width:100%;border-collapse:collapse;font-size:12px"><tr>${h.map(x=>`<th style="border:1px solid #777">${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td style="border:1px solid #777;padding:3px 5px">${v}</td>`).join('')}</tr>`).join('')}</table>`;
  const tools='<p class="noprint"><button id="pr">Print / PDF</button> <button id="xl">Export Excel</button></p>';
  const bind=()=>{const p=out.querySelector('#pr'),x=out.querySelector('#xl');if(p)p.onclick=()=>print();if(x)x.onclick=()=>XLSX.writeFile(XLSX.utils.table_to_book(out.querySelector('table.grid-t'),{raw:true}),'fees-'+mon()+'.xlsx')};
- const monthBills=async()=>(await getDocs(query(collection(db,'feeBills'),where('month','==',mon())))).docs.map(d=>d.data()).sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.name.localeCompare(b.name));
+ const monthBills=async()=>(await getDocs(query(collection(db,'feeBills'),where('month','==',mon())))).docs.map(d=>d.data()).sort(order);
 
  async function generate(){
   const all=(await getDocs(collection(db,'feeBills'))).docs.map(d=>d.data()),have=new Set(all.filter(b=>b.month===mon()).map(b=>b.adm));
@@ -36,7 +42,7 @@ export async function fees(m,{db,S,me,esc,say,fail}){
   const used=new Set(all.map(b=>b.challan));let cur=C.ch.next;
   const nextNo=()=>{while(used.has(cur))cur=after(cur);const challan=cur;used.add(challan);cur=after(challan);return{challan}};
   const skipped=new Set(),list=[];
-  priv.filter(s=>!have.has(s.adm)).forEach(s=>{
+  priv.filter(s=>!have.has(s.adm)).sort(order).forEach(s=>{
    const f=C.cls[s.cls]||{},fare=s.transport==='Yes'?C.routes[s.route||'No route']:0;
    if(!(f.tuition>0)){skipped.add('fee for class '+s.cls);return}
    if(s.transport==='Yes'&&!(fare>0)){skipped.add('fare for '+(s.route||'No route'));return}
@@ -50,6 +56,21 @@ export async function fees(m,{db,S,me,esc,say,fail}){
   say('Bills created');await bills();
  }
 
+ // give this month's unpaid bills fresh numbers in class order; paid bills keep theirs
+ async function renumber(){
+  const all=(await getDocs(collection(db,'feeBills'))).docs.map(d=>d.data()),list=all.filter(b=>b.month===mon()&&!b.paid).sort(order);
+  if(!list.length)return say('No unpaid bills in this month');
+  const low=list.map(b=>b.challan).sort(num)[0],start=(await ask(`Start number for ${list.length} unpaid bills of ${mon()}. Do this only if these challans have not been given out yet.`+` Leave as ${low} or type a new number:`,{input:true}));
+  if(start===null)return;
+  let cur=start.trim()||low;if(!/\d/.test(cur))return say('The challan number must contain digits');
+  const ids=new Set(list.map(b=>b.adm)),used=new Set(all.filter(b=>!(b.month===mon()&&ids.has(b.adm))).map(b=>b.challan));
+  const out2=list.map(b=>{while(used.has(cur))cur=after(cur);const x={...b,challan:cur};used.add(cur);cur=after(cur);return x});
+  if(!await ask(`Numbers will be ${out2[0].challan} to ${out2.at(-1).challan}, class by class. Continue?`))return;
+  for(let i=0;i<out2.length;i+=200){const w=writeBatch(db);out2.slice(i,i+200).forEach(x=>w.set(doc(db,'feeBills',x.month+'_'+idOf(x.adm)),x));await w.commit()}
+  if(!all.some(b=>b.month>mon())){C.ch={next:cur};await setDoc(cfgRef,C)}
+  say('Challan numbers arranged in class order');await bills();
+ }
+
  const challan=list=>{const dd=b=>C.dueDay?String(C.dueDay).padStart(2,'0')+'.'+b.month.slice(5)+'.'+b.month.slice(0,4):'________';
   out.innerHTML=`<p class="noprint"><button id="pr">Print / PDF</button> <button id="bk">Back</button></p><style>@page{size:A4 landscape;margin:7mm}.ch{display:grid;grid-template-columns:repeat(3,1fr);gap:6mm;break-after:page;background:#fff;color:#000;font:11px/1.45 Arial,sans-serif}.ch>div{border:1.5px solid #000;padding:6px}.ch h4{margin:0;text-align:center;font-size:13px;color:#000}.ch table{width:100%;border-collapse:collapse;margin:6px 0}.ch td,.ch th{border:1px solid #000;padding:3px 4px}.ch th{background:#eee;color:#000}</style>`+
   list.map(b=>`<div class="ch">${['Parents Copy','School Copy','Bank Copy'].map(copy=>`<div><h4>PUNJAB WORKERS WELFARE FUND</h4><h4>FEE CHALLAN (${copy})</h4><p style="text-align:center;margin:4px 0"><b>${esc(C.bank)}</b><br>Title of account: ‘ ${esc(C.title)} ’</p>Challan # : <b>${esc(b.challan)}</b> &nbsp; Admission #: <b>${esc(b.adm)}</b><br>Month: <b>${esc(nice(b.month))}</b><br>Student Name: <b>${esc(b.name)}</b><br>Father’s Name: <b>${esc(b.father)}</b><br>Class: <b>${esc(cl(b.cls,b.sec))}</b><br>School Name: ${esc(S.name)}
@@ -60,17 +81,23 @@ export async function fees(m,{db,S,me,esc,say,fail}){
  async function bills(){
   const list=await monthBills();
   const sum=f=>rs(list.reduce((a,b)=>a+f(b),0));
-  out.innerHTML=`<div class="noprint"><button class="go" id="gen">Create bills for this month</button> <label><input type="checkbox" id="exam"> Include exam fee</label> <button id="all">Print all challans</button> <button id="del">Delete unpaid bills of this month</button> <select id="fl"><option value="">All</option><option value="due">Defaulters / unpaid</option><option value="ok">Paid</option></select></div><div id="pay"></div>
+  out.innerHTML=`<div class="noprint"><button class="go" id="gen">Create bills for this month</button> <label><input type="checkbox" id="exam"> Include exam fee</label> <select id="cf2"><option value="">All classes</option>${[...new Set(list.map(b=>b.cls))].map(c=>`<option value="${esc(c)}" ${c===klass?'selected':''}>Class ${esc(c)}</option>`).join('')}</select> <button id="all">Print challans shown</button> <button id="ren">Arrange numbers class-wise</button> <button id="del">Delete unpaid bills of this month</button> <select id="fl"><option value="">All</option><option value="due">Defaulters / unpaid</option><option value="ok">Paid</option></select></div><div id="pay"></div>
    ${chips([['Private students',priv.length],['Bills',list.length],['Payable',sum(due)],['Collected',sum(b=>b.paid)],['Balance',sum(bal)]])}<div id="tb"></div>${tools}`;
-  const draw=()=>{const f=out.querySelector('#fl').value,shown=list.filter(b=>!f||(f==='due'?bal(b)>0:bal(b)<=0));
+  if(!list.some(b=>b.cls===klass))klass='';let last=list;
+  const draw=()=>{const f=out.querySelector('#fl').value,shown=list.filter(b=>(!klass||b.cls===klass)&&(!f||(f==='due'?bal(b)>0:bal(b)<=0)));
+   last=shown;
    out.querySelector('#tb').innerHTML=table(['Challan','Adm No','Student','Class','Payable','Paid','Balance','<span class="noprint">Action</span>'],shown.map(b=>[esc(b.challan),esc(b.adm),esc(b.name),esc(cl(b.cls,b.sec)),rs(due(b)),rs(b.paid),rs(bal(b)),`<span class="noprint"><button data-p="${esc(b.adm)}">Payment</button> <button data-c="${esc(b.adm)}">Challan</button> <button data-n="${esc(b.adm)}">Change no.</button>${bal(b)>0&&b.phone?` <a target="_blank" rel="noopener" href="https://wa.me/${wa(b.phone)}?text=${encodeURIComponent(`${schoolName()}: Fee of Rs ${rs(bal(b))} for ${b.name} (${b.month}) is pending. Challan ${b.challan}. Please pay. Thank you.`)}">Remind</a>`:''}</span>`]));
+   // a heading row before each class
+   [...out.querySelector('#tb table').rows].slice(1).forEach((tr,i)=>{const c=shown[i].cls;if(i&&shown[i-1].cls===c)return;
+    const h=document.createElement('tr');h.innerHTML=`<td colspan="8" style="border:1px solid #777;padding:5px;background:#e8efec;color:#000"><b>Class ${esc(c)} — ${shown.filter(b=>b.cls===c).length} students</b></td>`;tr.before(h)});
    out.querySelectorAll('[data-n]').forEach(x=>x.onclick=async()=>{const b=list.find(y=>y.adm===x.dataset.n),v=(await ask('New challan number for '+b.name+' (now '+b.challan+')',{input:true}))?.trim();if(!v)return;
      try{if((await getDocs(query(collection(db,'feeBills'),where('challan','==',v)))).docs.length)return say('This challan number is already used');
       await setDoc(doc(db,'feeBills',b.month+'_'+idOf(b.adm)),{...b,challan:v});say('Challan number changed');await bills()}catch(e){fail(e)}});
    out.querySelectorAll('[data-c]').forEach(x=>x.onclick=()=>challan([list.find(b=>b.adm===x.dataset.c)]));
    out.querySelectorAll('[data-p]').forEach(x=>x.onclick=()=>payment(list.find(b=>b.adm===x.dataset.p)).catch(fail))};
   out.querySelector('#fl').onchange=draw;out.querySelector('#gen').onclick=()=>generate().catch(fail);
-  out.querySelector('#all').onclick=()=>list.length?challan(list):say('No bills');
+  out.querySelector('#all').onclick=()=>last.length?challan(last):say('No bills');
+  out.querySelector('#cf2').onchange=e=>{klass=e.target.value;draw()};out.querySelector('#ren').onclick=()=>renumber().catch(fail);
   out.querySelector('#del').onclick=async()=>{try{const x=list.filter(b=>!b.paid);if(!x.length||!await ask(`Delete ${x.length} unpaid bills of ${mon()}?`,{danger:true}))return;
     for(let i=0;i<x.length;i+=200){const w=writeBatch(db);x.slice(i,i+200).forEach(b=>w.delete(doc(db,'feeBills',b.month+'_'+idOf(b.adm))));await w.commit()}await bills()}catch(e){fail(e)}};
   draw();bind();
@@ -134,7 +161,7 @@ export async function fees(m,{db,S,me,esc,say,fail}){
   out.innerHTML=`<form><h3>Monthly fee (Private students)</h3>${table(['Class','Tuition fee (monthly)','Admission fee (new admissions)','Examination fee'],S.classes.map(c=>[esc(c.name),inp('data-t',c.name,C.cls[c.name]?.tuition),inp('data-a',c.name,C.cls[c.name]?.admission),inp('data-o',c.name,C.cls[c.name]?.other)]))}
    <h3>Transport fare per month (Private students only)</h3>${routes.length?table(['Route','Fare'],routes.map(r=>[esc(r),inp('data-r',r,C.routes[r])])):'<p>No routes in student records yet.</p>'}
    <p><label>Due day of month <input type="number" id="dd" min="1" max="28" value="${C.dueDay||''}"></label> <label>Late fine (Rs) <input type="number" id="lf" min="0" value="${C.fine||''}"></label></p>
-   <p><label>Bank account line on challan<br><input id="bn" style="width:100%" value="${esc(C.bank)}"></label><br><label>Title of account<br><input id="tt" style="width:100%" value="${esc(C.title)}"></label></p><button class="go">Save setup</button></form>`;
+   <p><label>Bank account line on challan<br><input id="bn" style="width:100%" value="${esc(C.bank)}"></label><br><label>Title of account<br><input id="tt" style="width:100%" value="${esc(C.title)}"></label></p><p><label>Order of students inside each class (list and challan numbers) <select id="od">${[['name','By name (A to Z)'],['adm','By admission number'],['roll','By roll number']].map(([v,l])=>`<option value="${v}" ${(C.order||'name')===v?'selected':''}>${l}</option>`).join('')}</select></label></p><button class="go">Save setup</button></form>`;
   out.insertAdjacentHTML('beforeend',`<form id="cf" class="box"><h3>Challan number</h3><p><label>Next challan number <input id="cfn" value="${esc(C.ch?.next||'')}" placeholder="e.g. 1001 or WWS-0001" required></label></p><p><small>Enter it once. Each new challan continues from it automatically. To reset, type a new value and save.</small></p><button class="go">Save number</button></form>`);
   out.querySelector('#cf').onsubmit=async e=>{e.preventDefault();const v=out.querySelector('#cfn').value.trim();if(!/\d/.test(v))return say('The challan number must contain digits');
    try{if((await getDocs(query(collection(db,'feeBills'),where('challan','==',v)))).docs.length&&!await ask(v+' is already used. Used numbers will be skipped. Continue?'))return;
@@ -142,7 +169,7 @@ export async function fees(m,{db,S,me,esc,say,fail}){
   out.querySelector('form').onsubmit=async e=>{e.preventDefault();C.cls={};C.routes={};
    out.querySelectorAll('[data-t]').forEach(x=>C.cls[x.dataset.t]={tuition:+x.value||0,admission:+out.querySelector(`[data-a="${CSS.escape(x.dataset.t)}"]`).value||0,other:+out.querySelector(`[data-o="${CSS.escape(x.dataset.t)}"]`).value||0});
    out.querySelectorAll('[data-r]').forEach(x=>C.routes[x.dataset.r]=+x.value||0);
-   C.dueDay=+out.querySelector('#dd').value||0;C.fine=+out.querySelector('#lf').value||0;C.bank=out.querySelector('#bn').value.trim();C.title=out.querySelector('#tt').value.trim();
+   C.order=out.querySelector('#od').value;C.dueDay=+out.querySelector('#dd').value||0;C.fine=+out.querySelector('#lf').value||0;C.bank=out.querySelector('#bn').value.trim();C.title=out.querySelector('#tt').value.trim();
    try{await setDoc(cfgRef,C);say('Saved')}catch(x){fail(x)}};
  }
  $('#t1').onclick=()=>run(bills);$('#t2').onclick=()=>run(report);$('#t3').onclick=()=>run(transport);$('#t4').onclick=()=>run(setup);$('#t5').onclick=()=>proforma().catch(fail);$('#mon').onchange=()=>run(tab);
