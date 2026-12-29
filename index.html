@@ -105,17 +105,48 @@ document.addEventListener('focusin',e=>{if(!e.target.matches('input[data-i]'))re
 window.cv=(title,name,rows)=>`<div class="cv"><div class="cvh">${safe(S.logo)}<div><h2>${esc(schoolName())}</h2>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')}<br>Phone: ${esc(S.phone||'0685953318')}</div>${safe(S.logo2)}</div><div class="cvn"><div><b>${title}</b><h1>${esc(name)}</h1></div><img id="pic" alt="Photo" hidden></div><div class="cvg">${rows.map(([k,v])=>`<p><span>${esc(k)}</span><b>${esc(v||'-')}</b></p>`).join('')}</div></div>`;
 const waNumber=p=>{let n=String(p||'').split(/[\/,;&]| or /)[0].replace(/\D/g,'').replace(/^00/,'');if(/^0/.test(n))n='92'+n.slice(1);else if(/^3\d{9}$/.test(n))n='92'+n;return n.length>=11?n:''};
 window.waNumber=waNumber;
-window.share=async(btn,el,name,phone,land)=>{const old=el.style.width,label=btn.textContent;try{btn.disabled=true;btn.textContent='Preparing PDF…';el.classList.add('pdf');el.style.width=land?'1060px':'720px';
- if(!window.html2pdf){const load=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Could not load the PDF tool. Check the internet.'))};document.head.append(s)});
-  await load('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js').catch(()=>load('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js'))}
- const blob=await html2pdf().set({margin:8,html2canvas:{scale:2},jsPDF:{format:'a4',orientation:land?'landscape':'portrait'}}).from(el).outputPdf('blob');
+// makes the PDF from a full-width copy, so a narrow phone screen cannot cut it in half
+const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('Could not load the PDF tool. Check the internet.'))};document.head.append(s)});
+const pdfTool=async(ready,a,b)=>{if(!ready())await loadScript(a).catch(()=>loadScript(b))};
+async function makePdf(el,land){
+ await pdfTool(()=>window.html2canvas,'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+ await pdfTool(()=>window.jspdf,'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+ const width=land?1060:720,copy=el.cloneNode(true);copy.classList.add('pdf');copy.querySelectorAll('.noprint').forEach(x=>x.remove());
+ const holder=document.createElement('div');holder.style.cssText=`position:absolute;left:0;top:0;z-index:-1;width:${width}px;background:#fff;color:#000`;
+ copy.style.cssText+=`;width:${width}px;max-width:none;margin:0;overflow:visible`;holder.append(copy);document.body.append(holder);
+ try{
+  await Promise.all([...copy.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));await document.fonts?.ready;
+  // wide tables make the page wider instead of being cut off
+  const w=Math.max(width,copy.scrollWidth),h=holder.scrollHeight,top=holder.getBoundingClientRect().top,y=n=>n-top;
+  const forced=[],soft=[];
+  copy.querySelectorAll('*').forEach(x=>{const c=getComputedStyle(x),r=x.getBoundingClientRect();
+   if(c.breakBefore==='page')forced.push(y(r.top));if(c.breakAfter==='page')forced.push(y(r.bottom));
+   if(x.matches('tr,p,.cd,.cvg p,h1,h2,h3,img'))soft.push(y(r.bottom))});
+  const scale=Math.min(2,Math.sqrt(14e6/(w*h)));
+  const shot=await html2canvas(copy,{scale,width:w,windowWidth:Math.max(1100,w),scrollX:0,scrollY:0,backgroundColor:'#fff',useCORS:true});
+  const pdf=new jspdf.jsPDF({format:'a4',orientation:land?'landscape':'portrait'}),pw=pdf.internal.pageSize.getWidth()-16,ph=pdf.internal.pageSize.getHeight()-16;
+  const full=w*ph/pw,px=shot.height/h;
+  let from=0,first=true;
+  while(from<h-2){
+   const stop=Math.min(h,...forced.filter(f=>f>from+2));let to=stop;
+   if(stop-from>full*1.12){const fit=soft.filter(v=>v>from+full*.5&&v<=from+full);to=fit.length?Math.max(...fit):from+full}
+   const part=document.createElement('canvas');part.width=shot.width;part.height=Math.max(1,Math.round((to-from)*px));
+   const g=part.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,part.width,part.height);g.drawImage(shot,0,-Math.round(from*px));
+   const k=Math.min(pw/w,ph/(to-from));
+   if(!first)pdf.addPage();first=false;
+   pdf.addImage(part.toDataURL('image/jpeg',.92),'JPEG',8+(pw-w*k)/2,8,w*k,(to-from)*k);from=to}
+  return pdf.output('blob');
+ }finally{holder.remove()}
+}
+window.share=async(btn,el,name,phone,land)=>{const label=btn.textContent;try{btn.disabled=true;btn.textContent='Preparing PDF…';
+ const blob=await makePdf(el,land);
  const file=new File([blob],(String(name).replace(/[^\p{L}\p{N} ]/gu,'').trim()||'report')+'.pdf',{type:'application/pdf'});
  const url=URL.createObjectURL(file),can=!!navigator.canShare?.({files:[file]}),num=waNumber(phone),d=document.createElement('dialog');d.className='ask';
  d.innerHTML=`<p><b>PDF is ready.</b><br>${can?'Press “Send PDF” and choose WhatsApp.':'1. Download the PDF. 2. Open WhatsApp. 3. Attach the file from Downloads.'}</p><p>${can?'<button class="go" data-s>Send PDF</button> ':''}<a href="${url}" download="${esc(file.name)}">Download PDF</a></p><p><a href="https://wa.me/${num}${num?'':'?text='+encodeURIComponent(name)}" target="_blank" rel="noopener">Open WhatsApp${num?' chat (+'+num+')':''}</a></p><div><button data-x>Close</button></div>`;
  document.body.append(d);d.onclose=()=>{d.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)};d.querySelector('[data-x]').onclick=()=>d.close();
  if(can)d.querySelector('[data-s]').onclick=()=>navigator.share({files:[file]}).catch(x=>{if(x.name!=='AbortError')say('Could not share. Use Download PDF, then attach it in WhatsApp.')});
  d.showModal();
-}catch(x){fail(x)}finally{el.classList.remove('pdf');el.style.width=old;btn.disabled=false;btn.textContent=label}};
+}catch(x){fail(x)}finally{btn.disabled=false;btn.textContent=label}};
 let S=structuredClone(DEF), me, page='home', auth, db;
 const dir=()=>{document.documentElement.dir=lang==='ur'?'rtl':'ltr';document.documentElement.lang=lang};
 const fail=e=>{console.error(e);say('Failed: '+(e.code||e.message))};
