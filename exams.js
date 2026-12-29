@@ -11,7 +11,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  m.innerHTML='<div class="box load">Loading…</div>';
  const all=(await getDocs(ref)).docs.map(d=>({id:d.id,...d.data()}));
  const cache={};
- const roster=async e=>cache[e.cls+'|'+e.sec]??=(await getDocs(query(collection(db,'students'),where('cls','==',e.cls),where('sec','==',e.sec)))).docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
+ const roster=async e=>cache[e.cls+'|'+e.sec]??=(await getDocs(query(collection(db,'students'),where('cls','==',e.cls),where('sec','==',e.sec)))).docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort(byStudent);
  const mine=(e,s)=>boss||(me.teach||[]).includes(`${e.cls}|${e.sec}|${s}`);
  const table=(head,rows)=>`<table class="grid-t"><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
  const head=(title,sub='')=>banner(title,sub);

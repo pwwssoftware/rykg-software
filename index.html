@@ -43,7 +43,7 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 <script type="module">
 import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,updateDoc,getDocs,collection} from "./db.js";
+import {getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,getDocs,collection} from "./db.js";
 
 // Firebase project settings
 const config={apiKey:"AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",authDomain:"softwarryk.firebaseapp.com",projectId:"softwarryk",storageBucket:"softwarryk.firebasestorage.app",messagingSenderId:"1090740832791",appId:"1:1090740832791:web:d8005539680cb15e2c2a52"};
@@ -65,6 +65,10 @@ window.ask=(msg,{input=false,danger=false}={})=>new Promise(done=>{const d=docum
  d.querySelector('p').textContent=msg;document.body.append(d);
  d.onclose=()=>{const ok=d.returnValue==='yes';done(input?(ok?d.querySelector('input').value:null):ok);d.remove()};
  if(input)d.querySelector('input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();d.close('yes')}};d.showModal()});
+// order of students everywhere: by name (default), roll or admission number. Only the display changes, never the records.
+window.stuOrder=()=>{try{return localStorage.getItem('stuOrder')||'name'}catch{return 'name'}};
+window.byStudent=(a,b)=>{const o=stuOrder(),num=k=>(+a[k]||0)-(+b[k]||0),name=String(a.name||'').trim().localeCompare(String(b.name||'').trim(),undefined,{sensitivity:'base'})||String(a.father||'').trim().localeCompare(String(b.father||'').trim(),undefined,{sensitivity:'base'});
+ return o==='roll'?num('roll')||name:o==='adm'?String(a.adm||'').localeCompare(String(b.adm||''),undefined,{numeric:true}):name||num('roll')};
 const HUE=['#0d5c46','#c2850c','#1565a8','#8e3b7a','#b4472e','#2f7d32'];
 const getLS=k=>{try{return localStorage.getItem(k)}catch{return null}},setLS=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 document.documentElement.dataset.theme=getLS('theme')||'light';
@@ -177,7 +181,7 @@ async function users(m){
  <label>Name<input id="un" required></label><label>Email<input id="ue" type="email" required dir="ltr"></label>
  <label>Temporary password (8+)<input id="up" minlength="8" required dir="ltr"></label>
  <label>Role<select id="ur">${opts('teacher')}</select></label><button class="go">Create user</button></form>
- <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><select data-s="${u.id}"><option value="">Class</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}">${esc(c.name+' - '+x)}</option>`)).join('')}</select><select data-j="${u.id}"><option value="">Add subject</option>${SUBJECTS.map(j=>`<option>${esc(j)}</option>`).join('')}</select>`:''}</td></tr>`).join('')}</table></div>`;
+ <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button> <button data-pw="${u.id}">Reset password</button> <button data-del="${u.id}" ${u.id===me.id?'disabled':''}>Delete</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><select data-s="${u.id}"><option value="">Class</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}">${esc(c.name+' - '+x)}</option>`)).join('')}</select><select data-j="${u.id}"><option value="">Add subject</option>${SUBJECTS.map(j=>`<option>${esc(j)}</option>`).join('')}</select>`:''}</td></tr>`).join('')}</table></div>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();
   // separate connection so the admin stays logged in
   const extra=initializeApp(config,'new'+Date.now());
@@ -192,6 +196,10 @@ async function users(m){
  const setTeach=(id,teach)=>updateDoc(doc(db,'users',id),{teach,sections:[...new Set(teach.map(k=>k.split('|').slice(0,2).join('|')))]}).then(()=>{say('Saved');render()}).catch(fail);
  m.querySelectorAll('[data-j]').forEach(j=>j.onchange=()=>{const id=j.dataset.j,slot=m.querySelector(`[data-s="${id}"]`).value;if(!slot){j.value='';return say('Select the class first')}setTeach(id,[...new Set([...(list.find(x=>x.id===id).teach||[]),slot+'|'+j.value])])});
  m.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>setTeach(b.dataset.x,list.find(x=>x.id===b.dataset.x).teach.filter(k=>k!==b.dataset.k)));
+ // Firebase sends the user a link to choose a new password; the admin never sees it
+ m.querySelectorAll('[data-pw]').forEach(b=>b.onclick=async()=>{const u=list.find(x=>x.id===b.dataset.pw);if(!await ask(`Send a password reset link to ${u.email}?`))return;sendPasswordResetEmail(auth,u.email).then(()=>say('Reset link sent to '+u.email)).catch(fail)});
+ // removes the user record, so this login can no longer open the system
+ m.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const u=list.find(x=>x.id===b.dataset.del);if(!await ask(`Delete user ${u.name} (${u.email})? This cannot be undone.`,{danger:true}))return;deleteDoc(doc(db,'users',u.id)).then(()=>{say('User deleted');render()}).catch(fail)});
  m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const u=list.find(x=>x.id===b.dataset.a);updateDoc(doc(db,'users',u.id),{active:!u.active}).then(render).catch(fail)});
 }
 

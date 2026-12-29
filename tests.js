@@ -39,7 +39,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
  }
 
  function sheet(t){
-  const rows=Object.values(t.marks).sort((a,b)=>(+a.r||0)-(+b.r||0));
+  const rows=Object.values(t.marks).sort((a,b)=>byStudent({name:a.n,roll:a.r},{name:b.n,roll:b.r}));
   const ranked=rows.filter(x=>x.m!=='A').map(x=>x.m).sort((a,b)=>b-a);
   show(`${label([t.cls,t.sec,t.subject].join('|'))} | ${t.term||''} ${t.type} test | ${t.date} | ${t.topic} | Total ${t.total} | Teacher: ${t.byName}`,
    table(['Roll','Name','Marks','%','Grade','Position','Result'],rows.map(x=>{if(x.m==='A')return[x.r,x.n,'Absent','-','-','-','Absent'];const p=x.m/t.total*100;return[x.r,x.n,x.m,p.toFixed(1),grade(p),ranked.indexOf(x.m)+1,p>=40?'Pass':'Fail']})));
@@ -53,7 +53,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
   const[cls,sec,subject]=slot.split('|');
   m.innerHTML='<div class="box load">Loading students…</div>';
   const snap=await getDocs(query(collection(db,'students'),where('cls','==',cls),where('sec','==',sec)));
-  const list=snap.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
+  const list=snap.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort(byStudent);
   m.innerHTML=`<form class="box"><h3>${esc(label(slot))}</h3>
   <label>Term<select id="te">${TERMS.map(x=>`<option ${t?.term===x?'selected':''}>${x}</option>`).join('')}</select></label>
   <label>Test type<select id="ty"><option>Weekly</option><option ${t?.type==='Monthly'?'selected':''}>Monthly</option></select></label>

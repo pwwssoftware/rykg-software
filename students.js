@@ -71,7 +71,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
   if(staff)$('#sv').onclick=async()=>{try{const b=writeBatch(db);b.set(doc(db,'classInfo',key()),{incharge:$('#ci').value.trim()});await b.commit();info[key()]=$('#ci').value.trim();say('Saved')}catch(x){fail(x)}};
   $('#mk').onclick=async()=>{try{
    const[cls,sec]=$('#cs').value.split('|'),style=$('#st').value;
-   const rows=cache.filter(r=>r.cls===cls&&r.sec===sec&&(r.status||'Active')==='Active').sort((a,b)=>(+a.roll||0)-(+b.roll||0));
+   const rows=cache.filter(r=>r.cls===cls&&r.sec===sec&&(r.status||'Active')==='Active').sort(byStudent);
    const n=q=>rows.filter(r=>r.quota===q).length,img=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'';
    const head=banner(`Class Profile – Session ${S.year}`,`Class: ${cl(cls,sec)} | Class Incharge: ${$('#ci').value.trim()||'________'} | Total: ${rows.length} | Worker: ${n('Worker')} | Employee: ${n('Employee')} | Private: ${n('Private')} | Transport: ${rows.filter(r=>r.transport==='Yes').length}`);
    const cols=[['roll','Roll'],['adm','Adm No'],['name','Student Name'],['father','Father Name'],['dob','Date of Birth'],['doa','Admission Date'],['bform','B-Form No'],['phone','Contact'],['address','Address'],['transport','Transport'],['route','Route']];
@@ -89,15 +89,16 @@ export async function students(m,{db,S,me,esc,say,fail}){
 
  function list(){
   m.innerHTML=`<div class="box noprint"><input id="q" placeholder="Search name, father, admission or roll no">
-  <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
+  <select id="so" title="Sort order"><option value="name">Sort: Name A–Z</option><option value="roll">Sort: Roll number</option><option value="adm">Sort: Admission number</option></select> <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
   <select id="fq">${opts(CHOICES.quota,'','All quotas')}</select> <select id="ft">${opts(CHOICES.transport,'','Transport: all')}</select> <select id="fx">${opts(CHOICES.status,'Active','All statuses')}</select>
   <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p>${me.role==='admin'?'<p><button id="sa">Select all</button> <button id="sn">Clear selection</button> <button id="ds" class="go danger" disabled>Delete selected</button> <button id="rz" class="go danger">Reset ALL student data</button></p>':''}</div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);let shown=[],limit=50;const admin=me.role==='admin',sel=new Set();
+  $('#so').value=stuOrder();
   const count=()=>{if(admin){$('#ds').textContent=`Delete selected (${sel.size})`;$('#ds').disabled=!sel.size}};
   const draw=()=>{
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
-    .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||a.adm.localeCompare(b.adm,undefined,{numeric:true}));
+    .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||byStudent(a,b));
    $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s data-p="${esc(r.adm)}">${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
    $('#res').querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.s):sel.delete(c.dataset.s);count()});count();
    cardify($('#res table'));
@@ -106,7 +107,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
    $('#res').querySelectorAll('s[data-p]').forEach(s=>seen.observe(s));const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
   };
-  m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=()=>{sel.clear();draw()});m.querySelectorAll('select').forEach(e=>e.onchange=()=>{sel.clear();draw()});
+  m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=()=>{sel.clear();draw()});m.querySelectorAll('select').forEach(e=>e.onchange=()=>{if(e.id==='so')try{localStorage.setItem('stuOrder',e.value)}catch{}sel.clear();draw()});
   if(admin){
    $('#sa').onclick=()=>{shown.forEach(r=>sel.add(r.adm));draw()};$('#sn').onclick=()=>{sel.clear();draw()};
    $('#ds').onclick=async()=>{const adms=[...sel];if(await ask(`Permanently delete ${adms.length} selected student(s) with their photos? Type DELETE to confirm.`,{input:true,danger:true})!=='DELETE')return;
