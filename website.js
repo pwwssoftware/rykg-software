@@ -11,6 +11,27 @@ const LINE=[['principalName','Principal’s name'],['timings','School timings'],
 const CATS=['Notice','Admission','Exam schedule','Holiday','Circular','Event'],ALBUMS=['School activities','Sports','Annual functions','Educational trips','Celebrations','Class activities'];
 const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+export function fromExamFile(o){
+ if(o?.type!=='backup'||!o.data?.classes)throw new Error('Choose the file made with “Save full backup” in the exam app');
+ const D=o.data,set={passPct:40,failLimit:3,minPct:40,failGrade:'F',term:'MID TERM',session:'2026',...D.settings};
+ const grades=(D.grades?.length?D.grades:[['A+',80],['A',70],['B',60],['C',50],['D',40],['F',0]].map(([name,from])=>({name,from}))).filter(g=>g.name).sort((a,b)=>b.from-a.from);
+ const gradeOf=p=>grades.find(g=>p>=Number(g.from))?.name||set.failGrade,r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+ const rows=[];let pending=0;
+ D.classes.forEach(c=>{const list=[];
+  (c.students||[]).forEach((st,i)=>{
+   const subs=(c.subjects||[]).filter(x=>x.name&&(!x.grp||x.grp===st.grp||String(st.grp||'').startsWith(x.grp+' - ')));
+   let entered=0,abs=0,fails=0,got=0,max=0;
+   const out=subs.map(x=>{const v=st.marks?.[x.id],total=Number(x.total)||0;max+=total;
+    if(v!==undefined&&v!==null&&v!==''){entered++;if(v==='A'){abs++;fails++}else{got+=Number(v);if(Number(v)<total*set.passPct/100)fails++}}
+    return{s:x.name,total,v:v??''}});
+   if(!entered)return;if(entered<subs.length||!max){pending++;return}
+   const pc=r2(got/max*100),result=abs===subs.length?'Absent':fails>=Number(set.failLimit)||pc<Number(set.minPct)?'Fail':'Pass',n=parseInt(st.roll,10);
+   list.push({name:st.name||'',father:st.father||'',cls:c.name,roll:String(n>0?n:i+1),subs:out,got,max,pc:String(pc),result,grade:result==='Pass'?gradeOf(pc):result==='Fail'?set.failGrade:'-',pos:'-'})});
+  const key=r=>Math.round(r.got/r.max*1e6),top=[...new Set(list.filter(r=>r.result==='Pass').map(key).sort((a,b)=>b-a))];
+  list.forEach(r=>{if(r.result==='Pass')r.pos=ord(top.indexOf(key(r))+1)});rows.push(...list)});
+ const exam=String(set.term).toLowerCase().replace(/\b[a-z]/g,x=>x.toUpperCase()).trim();
+ return{exam,session:String(set.session).trim(),rows,pending};
+}
 const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
 async function photo(f){const img=await createImageBitmap(f);let max=1600,q=.82,out;
  do{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);max*=.85;q-=.04}while(out.length>700000);return out}
@@ -34,7 +55,7 @@ export async function website(m,{db,S,esc,say,fail}){
   +part('p2','Main photo and principal’s photo',[['heroPhoto','Home page photo (school building or activity)'],['principalPhoto','Principal’s photograph']].map(([k,l])=>`<p><label>${l}<br><input type="file" accept="image/*" data-one="${k}"></label> ${W[k]?`<button data-rm="${k}">Remove current photo</button>`:''}</p>`).join(''))
   +part('p3','News and notices',`<form id="nf" class="fgrid"><label>Date<input type="date" name="date" value="${today()}" required></label><label>Type<select name="cat">${opts(CATS)}</select></label><label>Title<input name="title" required maxlength="120"></label><label>Details<textarea name="text" rows="3"></textarea></label><label>PDF file (optional, up to 700 KB)<input type="file" name="pdf" accept="application/pdf"></label><button class="go">Publish notice</button></form>${W.notices.map((n,i)=>`<p><b>${esc(dmy(n.date))} – ${esc(n.title)}</b>${n.pdf?' (PDF)':''} <button data-nd="${i}">Remove</button></p>`).join('')}`)
   +part('p4','Gallery',`<form id="gf" class="fgrid"><label>Album<select name="cat">${opts(ALBUMS)}</select></label><label>Caption<input name="caption" maxlength="120"></label><label>Photos<input type="file" name="files" accept="image/*" multiple required></label><button class="go">Upload</button></form>${W.gallery.map((g,i)=>`<p>${esc(g.cat)} – ${esc(g.caption||'(no caption)')} <button data-gd="${i}">Remove</button></p>`).join('')}`)
-  +part('p5','Results on the website',`<p>Only publish after checking marks. Anyone who knows a class and roll number can see that student’s name, father’s name and marks. Students with missing marks are left out.</p><p><select id="ex"><option value="">Loading exams…</option></select> <button class="go" id="pub">Publish</button></p>${W.results.map((r,i)=>`<p><b>${esc(r.exam+' – '+r.session)}</b> (${r.ids.length} students) <button data-un="${i}">Unpublish</button></p>`).join('')}`)
+  +part('p5','Results on the website',`<p>Only publish after checking marks. Anyone who knows a class and roll number can see that student’s name, father’s name and marks. Students with missing marks are left out.</p><p><select id="ex"><option value="">Loading exams…</option></select> <button class="go" id="pub">Publish</button></p><p><label><b>Or import from the separate exam app</b><br>In that app: Share &amp; backup → Save full backup. Then choose the file here.<br><input type="file" id="exf" accept=".json,application/json"></label></p>${W.results.map((r,i)=>`<p><b>${esc(r.exam+' – '+r.session)}</b> (${r.ids.length} students) <button data-un="${i}">Unpublish</button></p>`).join('')}`)
   +part('p6','Messages and admission inquiries','<button id="iq">Show messages</button><div id="inq"></div>');
   const $=s=>m.querySelector(s);
   $('#tf').onsubmit=e=>{e.preventDefault();const f=e.target;run(f.querySelector('button'),async()=>{W.published=f.published.checked;[...LINE,...TEXT.flatMap(x=>x[1])].forEach(([k])=>W[k]=f.elements[k].value.trim());await put()})};
@@ -48,6 +69,7 @@ export async function website(m,{db,S,esc,say,fail}){
   m.querySelectorAll('[data-gd]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this photo?',{danger:true}))return;run(b,async()=>{const[g]=W.gallery.splice(+b.dataset.gd,1);await put();await drop(g.id)})});
   m.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this result from the website?',{danger:true}))return;run(b,async()=>{const r=W.results[+b.dataset.un];await erase(r.ids);W.results.splice(+b.dataset.un,1);await put()})});
   $('#iq').onclick=()=>inbox($('#inq')).catch(fail);
+  $('#exf').onchange=e=>importFile(e.target).catch(fail);
   exams($('#ex'),$('#pub')).catch(fail);
  }
  async function erase(ids){for(let i=0;i<ids.length;i+=100){const b=writeBatch(db);ids.slice(i,i+100).forEach(id=>b.delete(doc(db,'publicResults',id)));await b.commit()}}
@@ -68,12 +90,25 @@ export async function website(m,{db,S,esc,say,fail}){
      const top=[...new Set(rows.filter(r=>r.result==='Pass').map(r=>r.got).sort((a,b)=>b-a))];
      rows.forEach(r=>{if(r.result==='Pass')r.pos=ord(top.indexOf(r.got)+1);const id=idOf([session,exam,label,r.roll].join('_'));if(docs.has(id))twice.add(id);docs.set(id,r)});
      if(rows.length)classes.push(label)}
-    twice.forEach(id=>docs.delete(id));
-    if(!docs.size)throw new Error('No student has complete marks for this exam');
-    const old=W.results.find(r=>r.exam===exam&&r.session===session);if(old)await erase(old.ids);
-    const list=[...docs];for(let i=0;i<list.length;i+=100){const b=writeBatch(db);list.slice(i,i+100).forEach(([id,r])=>b.set(doc(db,'publicResults',id),r));await b.commit()}
-    W.results=[{exam,session,classes,ids:[...docs.keys()]},...W.results.filter(r=>r!==old)];await put();
-    if(twice.size)return(`${twice.size} roll number(s) are used by more than one student, so those results were not published. Correct the roll numbers and publish again.`)})};
+    return publish(session,exam,docs,classes,twice)})};
+ }
+ async function publish(session,exam,docs,classes,twice){
+  twice.forEach(id=>docs.delete(id));
+  if(!docs.size)throw new Error('No student has complete marks for this exam');
+  const old=W.results.find(r=>r.exam===exam&&r.session===session);if(old)await erase(old.ids);
+  const list=[...docs];for(let i=0;i<list.length;i+=100){const b=writeBatch(db);list.slice(i,i+100).forEach(([id,r])=>b.set(doc(db,'publicResults',id),r));await b.commit()}
+  W.results=[{exam,session,classes:classes.filter(c=>list.some(([,r])=>r.cls===c)),ids:[...docs.keys()]},...W.results.filter(r=>r!==old)];await put();
+  if(twice.size)return(`${twice.size} roll number(s) are used by more than one student, so those results were not published. Correct the roll numbers and publish again.`);
+ }
+ async function importFile(input){
+  const file=input.files[0];if(!file)return;input.value='';
+  const x=fromExamFile(JSON.parse(await file.text()));
+  if(!x.rows.length)return say('No student has complete marks in this file');
+  const classes=[...new Set(x.rows.map(r=>r.cls))],replaces=W.results.some(r=>r.exam===x.exam&&r.session===x.session);
+  if(!await ask(`Publish ${x.exam} – ${x.session}: ${x.rows.length} students, classes ${classes.join(', ')}.${x.pending?` ${x.pending} student(s) with missing marks are left out.`:''}${replaces?' This REPLACES the published result of the same name.':''}`))return;
+  run(input,async()=>{const docs=new Map(),twice=new Set();
+   x.rows.forEach(r=>{const id=idOf([x.session,x.exam,r.cls,r.roll].join('_'));if(docs.has(id))twice.add(id);docs.set(id,r)});
+   return publish(x.session,x.exam,docs,classes,twice)});
  }
  async function inbox(out){
   const list=(await getDocs(collection(db,'inquiries'))).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
