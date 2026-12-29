@@ -3,34 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>School website</title>
+<title>Workers Welfare Higher Secondary School (Girls), Rahim Yar Khan</title>
+<meta name="description" content="Workers Welfare Higher Secondary School (Girls), Hussain Abad Labour Colony, Rahim Yar Khan. Free education for workers' children, affordable fees for private students.">
+<meta property="og:title" content="Workers Welfare Higher Secondary School (Girls), Rahim Yar Khan">
+<meta property="og:description" content="Quality education, discipline, confidence and character building.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#0b1f4d">
 <link rel="icon" href="./icon-192.png">
-<style>
-body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f2f6f4;color:#14241f}
-header{background:#0d5c46;color:#fff;text-align:center;padding:24px 16px;border-bottom:5px solid #e0a526}header img{width:90px;height:90px;object-fit:contain;background:#fff;border-radius:50%}
-main{max-width:760px;margin:auto;padding:16px}section{background:#fff;border-radius:14px;padding:16px;margin-bottom:14px;white-space:pre-wrap;overflow-wrap:break-word}h2{margin:0 0 8px;color:#0d5c46}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./site.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"School","name":"Workers Welfare Higher Secondary School (Girls)","telephone":"+92685953318","address":{"@type":"PostalAddress","streetAddress":"Hussain Abad Labour Colony","addressLocality":"Rahim Yar Khan","addressRegion":"Punjab","addressCountry":"PK"}}</script>
 </head>
 <body>
-<header id="head"><h1>School website</h1></header>
-<main id="main"><p>Loading…</p></main>
-<script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,doc,getDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-const config={apiKey:"AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",authDomain:"softwarryk.firebaseapp.com",projectId:"softwarryk",storageBucket:"softwarryk.firebasestorage.app",messagingSenderId:"1090740832791",appId:"1:1090740832791:web:d8005539680cb15e2c2a52"};
-const $=s=>document.querySelector(s);
-const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
-const section=(title,...parts)=>{const s=document.createElement('section');s.append(el('h2',title),...parts);$('#main').append(s)};
-try{
- const W=(await getDoc(doc(getFirestore(initializeApp(config)),'website','main'))).data();
- if(!W?.published)throw new Error('closed');
- document.title=W.name;$('#head').replaceChildren();
- if(W.logo?.startsWith('data:image/')){const i=new Image();i.src=W.logo;i.alt='';$('#head').append(i)}
- $('#head').append(el('h1',W.name));$('#main').replaceChildren();
- if(W.notices?.length)section('Notices',...W.notices.map(n=>{const d=document.createElement('div');d.append(el('b',n.date.split('-').reverse().join('.')+' – '+n.title),el('div',n.text));return d}));
- for(const[k,t]of[['about','About our school'],['message','Principal’s message'],['admission','Admissions'],['timings','School timings']])if(W[k])section(t,el('div',W[k]));
- section('Contact',el('div',[W.address,'Phone: '+W.phone,W.email&&'Email: '+W.email].filter(Boolean).join('\n')));
-}catch(e){$('#main').textContent='The website is not available right now.'}
-</script>
+<a class="skip" href="#main">Skip to content</a>
+<div id="loader" role="status"><div></div><span>Loading…</span></div>
+<header id="top"></header>
+<main id="main" tabindex="-1"></main>
+<footer id="foot"></footer>
+<a id="wa" class="noprint" hidden target="_blank" rel="noopener" aria-label="Chat on WhatsApp">WhatsApp</a>
+<dialog id="box" aria-label="Photo"><button id="boxx" aria-label="Close">×</button><button id="boxp" aria-label="Previous">‹</button><figure><img alt=""><figcaption></figcaption></figure><button id="boxn" aria-label="Next">›</button></dialog>
+<noscript><p style="padding:24px">Please enable JavaScript. School phone: 068-5953318</p></noscript>
+<script type="module" src="./site.js"></script>
 </body>
 </html>

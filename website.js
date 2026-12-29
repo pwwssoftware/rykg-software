@@ -1,27 +1,84 @@
-import {doc,getDoc,setDoc} from "./db.js";
-import {today,dmy} from "./common.js";
+import {doc,getDoc,getDocs,collection,setDoc,deleteDoc,writeBatch} from "./db.js";
+import {today,dmy,newId,idOf} from "./common.js";
 
-// Edits the public school page (site.html). Everything saved here can be read by anyone.
+// Admin dashboard for the public website (site.html). Everything saved here can be read by anyone.
+const TEXT=[['Home page',[['welcome','Welcome message'],['highlights','Academic highlights'],['achievements','School achievements']]],
+ ['About the school',[['about','Introduction'],['history','School history'],['vision','Vision (blank = standard text)'],['mission','Mission (blank = standard text)'],['objectives','Educational objectives (blank = standard text)'],['facilities','School facilities'],['standards','Academic standards'],['commitment','Commitment to workers’ children (blank = standard text)']]],
+ ['Principal',[['message','Principal’s message']]],
+ ['Admissions',[['admission','Admission information'],['eligibility','Eligibility criteria'],['documents','Required documents'],['procedure','Admission procedure']]],
+ ['Academics',[['classList','Classes (blank = Nursery to Class IX)'],['subjects','Subjects and programmes'],['calendar','Academic calendar'],['examSystem','Examination system'],['activities','Teaching and learning activities']]]];
+const LINE=[['principalName','Principal’s name'],['timings','School timings'],['email','Email'],['whatsapp','WhatsApp mobile number (03…)'],['facebook','Facebook link (https://…)'],['youtube','YouTube link'],['instagram','Instagram link'],['mapQuery','Google Maps location (name or coordinates)'],['n_students','Number of students'],['n_teachers','Number of teachers'],['n_classes','Number of classes'],['n_awards','Number of achievements']];
+const CATS=['Notice','Admission','Exam schedule','Holiday','Circular','Event'],ALBUMS=['School activities','Sports','Annual functions','Educational trips','Celebrations','Class activities'];
+const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';
+const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
+const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+async function photo(f){const img=await createImageBitmap(f);let max=1600,q=.82,out;
+ do{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);max*=.85;q-=.04}while(out.length>700000);return out}
+
 export async function website(m,{db,S,esc,say,fail}){
  m.innerHTML='<div class="box load">Loading…</div>';
- const ref=doc(db,'website','main'),W={about:'',message:'',admission:'',timings:'',email:'',notices:[],published:false,...((await getDoc(ref)).data()||{})};
+ const ref=doc(db,'website','main'),W={published:false,notices:[],gallery:[],results:[],...((await getDoc(ref)).data()||{})};
  const url=new URL('site.html',location.href).href;
- const area=(l,id,v)=>`<label>${l}<textarea id="${id}" rows="5">${esc(v)}</textarea></label>`;
- const save=async()=>{try{
-  await setDoc(ref,{...W,name:S.name,address:S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan',phone:S.phone||'0685953318',logo:S.logo||''});say('Saved');draw()}catch(x){fail(x)}};
+ const put=async()=>{await setDoc(ref,{...W,name:S.name,address:S.address||'Hussain Abad Labour Colony, Rahim Yar Khan',phone:S.phone||'068-5953318',logo:S.logo||''})};
+ const upload=async data=>{const id='file_'+newId();await setDoc(doc(db,'website',id),{data});return id};
+ const drop=id=>id&&deleteDoc(doc(db,'website',id)).catch(()=>{});
+ const run=async(btn,job)=>{btn&&(btn.disabled=true);try{const note=await job();say(note||'Saved');draw()}catch(x){fail(x);btn&&(btn.disabled=false)}};
+ const opts=a=>a.map(x=>`<option>${esc(x)}</option>`).join('');
  function draw(){
-  m.innerHTML=`<form class="box fgrid"><h3>Public website</h3><p>Anyone on the internet can read this page. Do not put student names, phone numbers or other private details here.</p>
-  <label><input type="checkbox" id="pb" ${W.published?'checked':''}> Show the website to the public</label>
-  ${area('About the school','ab',W.about)}${area('Principal’s message','ms',W.message)}${area('Admission information','ad',W.admission)}
-  <label>School timings<input id="tm" value="${esc(W.timings)}"></label><label>Email<input id="em2" type="email" value="${esc(W.email)}"></label>
-  <div class="bar"><button class="go">Save website</button> <a href="${esc(url)}" target="_blank" rel="noopener">Open website</a></div></form>
-  <form class="box fgrid" id="nf"><h3>Notices</h3><label>Date<input type="date" id="nd" value="${today()}" required></label><label>Title<input id="nt" required maxlength="120"></label><label>Details<textarea id="nx" rows="3"></textarea></label><button class="go">Add notice</button></form>
-  <div class="box">${W.notices.map((n,i)=>`<p><b>${esc(dmy(n.date))} – ${esc(n.title)}</b> <button data-d="${i}">Remove</button><br>${esc(n.text)}</p>`).join('')||'<p>No notices yet.</p>'}</div>`;
-  const v=id=>m.querySelector('#'+id).value.trim();
-  const keep=()=>Object.assign(W,{published:m.querySelector('#pb').checked,about:v('ab'),message:v('ms'),admission:v('ad'),timings:v('tm'),email:v('em2')});
-  m.querySelector('form').onsubmit=e=>{e.preventDefault();keep();save()};
-  m.querySelector('#nf').onsubmit=e=>{e.preventDefault();keep();W.notices=[{date:v('nd'),title:v('nt'),text:v('nx')},...W.notices].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,30);save()};
-  m.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this notice?'))return;keep();W.notices.splice(+b.dataset.d,1);save()});
+  const open=[...m.querySelectorAll('details[open]')].map(d=>d.id);
+  const part=(id,title,body)=>`<details class="box" id="${id}" ${open.includes(id)?'open':''}><summary><b>${title}</b></summary>${body}</details>`;
+  m.innerHTML=`<div class="box"><h3>Website dashboard</h3><p>Anyone on the internet can read the website. Do not type private details here.</p><p><a href="${esc(url)}" target="_blank" rel="noopener">Open website</a></p></div>`
+  +part('p1','School information and text',`<form id="tf"><p><label><input type="checkbox" name="published" ${W.published?'checked':''}> Show the website to the public</label></p>
+   ${LINE.map(([k,l])=>`<p><label>${l}<br><input name="${k}" value="${esc(W[k]||'')}" style="width:100%"></label></p>`).join('')}
+   ${TEXT.map(([g,list])=>`<h4>${g}</h4>${list.map(([k,l])=>`<p><label>${l}<br><textarea name="${k}" rows="4" style="width:100%">${esc(W[k]||'')}</textarea></label></p>`).join('')}`).join('')}<button class="go">Save website</button></form>`)
+  +part('p2','Main photo and principal’s photo',[['heroPhoto','Home page photo (school building or activity)'],['principalPhoto','Principal’s photograph']].map(([k,l])=>`<p><label>${l}<br><input type="file" accept="image/*" data-one="${k}"></label> ${W[k]?`<button data-rm="${k}">Remove current photo</button>`:''}</p>`).join(''))
+  +part('p3','News and notices',`<form id="nf" class="fgrid"><label>Date<input type="date" name="date" value="${today()}" required></label><label>Type<select name="cat">${opts(CATS)}</select></label><label>Title<input name="title" required maxlength="120"></label><label>Details<textarea name="text" rows="3"></textarea></label><label>PDF file (optional, up to 700 KB)<input type="file" name="pdf" accept="application/pdf"></label><button class="go">Publish notice</button></form>${W.notices.map((n,i)=>`<p><b>${esc(dmy(n.date))} – ${esc(n.title)}</b>${n.pdf?' (PDF)':''} <button data-nd="${i}">Remove</button></p>`).join('')}`)
+  +part('p4','Gallery',`<form id="gf" class="fgrid"><label>Album<select name="cat">${opts(ALBUMS)}</select></label><label>Caption<input name="caption" maxlength="120"></label><label>Photos<input type="file" name="files" accept="image/*" multiple required></label><button class="go">Upload</button></form>${W.gallery.map((g,i)=>`<p>${esc(g.cat)} – ${esc(g.caption||'(no caption)')} <button data-gd="${i}">Remove</button></p>`).join('')}`)
+  +part('p5','Results on the website',`<p>Only publish after checking marks. Anyone who knows a class and roll number can see that student’s name, father’s name and marks. Students with missing marks are left out.</p><p><select id="ex"><option value="">Loading exams…</option></select> <button class="go" id="pub">Publish</button></p>${W.results.map((r,i)=>`<p><b>${esc(r.exam+' – '+r.session)}</b> (${r.ids.length} students) <button data-un="${i}">Unpublish</button></p>`).join('')}`)
+  +part('p6','Messages and admission inquiries','<button id="iq">Show messages</button><div id="inq"></div>');
+  const $=s=>m.querySelector(s);
+  $('#tf').onsubmit=e=>{e.preventDefault();const f=e.target;run(f.querySelector('button'),async()=>{W.published=f.published.checked;[...LINE,...TEXT.flatMap(x=>x[1])].forEach(([k])=>W[k]=f.elements[k].value.trim());await put()})};
+  m.querySelectorAll('[data-one]').forEach(i=>i.onchange=()=>i.files[0]&&run(i,async()=>{const k=i.dataset.one,old=W[k];W[k]=await upload(await photo(i.files[0]));await put();await drop(old)}));
+  m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>run(b,async()=>{const k=b.dataset.rm,old=W[k];W[k]='';await put();await drop(old)}));
+  $('#nf').onsubmit=e=>{e.preventDefault();const f=e.target,pdf=f.elements.pdf.files[0];if(pdf&&pdf.size>700000)return say('The PDF is larger than 700 KB');
+   run(f.querySelector('button'),async()=>{const n={date:f.elements.date.value,cat:f.elements.cat.value,title:f.elements.title.value.trim(),text:f.elements.text.value.trim()};if(pdf)n.pdf=await upload(await read(pdf));
+    W.notices=[n,...W.notices].sort((a,b)=>b.date.localeCompare(a.date));const old=W.notices.splice(60);await put();await Promise.all(old.map(x=>drop(x.pdf)))})};
+  $('#gf').onsubmit=e=>{e.preventDefault();const f=e.target;run(f.querySelector('button'),async()=>{for(const file of f.elements.files.files){if(W.gallery.length>=150)break;W.gallery.unshift({id:await upload(await photo(file)),cat:f.elements.cat.value,caption:f.elements.caption.value.trim()});await put()}})};
+  m.querySelectorAll('[data-nd]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this notice?',{danger:true}))return;run(b,async()=>{const[n]=W.notices.splice(+b.dataset.nd,1);await put();await drop(n.pdf)})});
+  m.querySelectorAll('[data-gd]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this photo?',{danger:true}))return;run(b,async()=>{const[g]=W.gallery.splice(+b.dataset.gd,1);await put();await drop(g.id)})});
+  m.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this result from the website?',{danger:true}))return;run(b,async()=>{const r=W.results[+b.dataset.un];await erase(r.ids);W.results.splice(+b.dataset.un,1);await put()})});
+  $('#iq').onclick=()=>inbox($('#inq')).catch(fail);
+  exams($('#ex'),$('#pub')).catch(fail);
+ }
+ async function erase(ids){for(let i=0;i<ids.length;i+=100){const b=writeBatch(db);ids.slice(i,i+100).forEach(id=>b.delete(doc(db,'publicResults',id)));await b.commit()}}
+ async function exams(sel,btn){
+  const all=(await getDocs(collection(db,'exams'))).docs.map(d=>({id:d.id,...d.data()}));
+  const keys=[...new Set(all.filter(e=>!e.hidden).map(e=>e.session+'|'+e.name))];
+  sel.innerHTML='<option value="">Select exam</option>'+keys.map(k=>`<option value="${esc(k)}">${esc(k.split('|').reverse().join(' – '))}</option>`).join('');
+  btn.onclick=async()=>{const k=sel.value;if(!k)return say('Select an exam');if(!await ask('Publish this result on the public website?'))return;
+   run(btn,async()=>{const[session,exam]=k.split('|'),docs=new Map(),classes=[],twice=new Set();
+    for(const e of all.filter(e=>!e.hidden&&e.session===session&&e.name===exam)){
+     const many=(S.classes.find(c=>c.name===e.cls)?.sections||'').split(',').filter(x=>x.trim()).length>1,label=many?`${e.cls} ${e.sec}`:e.cls;
+     const list=(await getDocs(collection(db,'students'))).docs.map(d=>d.data()).filter(s=>s.cls===e.cls&&s.sec===e.sec&&(s.status||'Active')==='Active');
+     const marks={};(await getDocs(collection(db,'examMarks'))).docs.map(d=>d.data()).filter(x=>x.examId===e.id).forEach(x=>marks[x.subject]=x.marks);
+     const rows=[];
+     list.forEach(s=>{let got=0,max=0,failed=0,missing=false;const subs=e.papers.map(p=>{const v=marks[p.s]?.[s.adm];if(v===undefined||v==='')missing=true;const n=v==='A'?0:+v||0;got+=n;max+=p.total;if(n/p.total*100<e.pass)failed++;return{s:p.s,total:p.total,v:v??''}});
+      if(missing||!max||!String(s.roll||'').trim())return;const pc=got/max*100,pass=failed<=e.allow&&pc>=e.pass;
+      rows.push({name:s.name,father:s.father||'',cls:label,roll:String(s.roll).trim(),subs,got,max,pc:pc.toFixed(1),result:pass?'Pass':'Fail',grade:pass?grade(pc):'F',pos:'-'})});
+     const top=[...new Set(rows.filter(r=>r.result==='Pass').map(r=>r.got).sort((a,b)=>b-a))];
+     rows.forEach(r=>{if(r.result==='Pass')r.pos=ord(top.indexOf(r.got)+1);const id=idOf([session,exam,label,r.roll].join('_'));if(docs.has(id))twice.add(id);docs.set(id,r)});
+     if(rows.length)classes.push(label)}
+    twice.forEach(id=>docs.delete(id));
+    if(!docs.size)throw new Error('No student has complete marks for this exam');
+    const old=W.results.find(r=>r.exam===exam&&r.session===session);if(old)await erase(old.ids);
+    const list=[...docs];for(let i=0;i<list.length;i+=100){const b=writeBatch(db);list.slice(i,i+100).forEach(([id,r])=>b.set(doc(db,'publicResults',id),r));await b.commit()}
+    W.results=[{exam,session,classes,ids:[...docs.keys()]},...W.results.filter(r=>r!==old)];await put();
+    if(twice.size)return(`${twice.size} roll number(s) are used by more than one student, so those results were not published. Correct the roll numbers and publish again.`)})};
+ }
+ async function inbox(out){
+  const list=(await getDocs(collection(db,'inquiries'))).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  out.innerHTML=list.map(x=>`<p><b>${esc(x.type==='admission'?'Admission':'Message')}</b> – ${esc(dmy(String(x.at).slice(0,10)))}<br>${esc(x.name)} · ${esc(x.phone)}${x.child?` · Child: ${esc(x.child)}`:''}${x.class?` · Class: ${esc(x.class)}`:''}<br>${esc(x.message)}<br><button data-q="${esc(x.id)}">Delete</button></p>`).join('')||'<p>No messages yet.</p>';
+  out.querySelectorAll('[data-q]').forEach(b=>b.onclick=async()=>{if(!await ask('Delete this message?',{danger:true}))return;try{await deleteDoc(doc(db,'inquiries',b.dataset.q));b.parentElement.remove()}catch(x){fail(x)}});
  }
  draw();
 }
