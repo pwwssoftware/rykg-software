@@ -46,7 +46,7 @@ const views={
   +sec('Online admission inquiry',form('Send an inquiry',[['name','Parent / guardian name','text',1],['phone','Mobile number','tel',1],['child','Child’s name','text',0],['class','Class wanted','text',1],['message','Message','area',0]],'admission')),
  news:()=>sec('Notice board',`<div class="chips noprint">${['All',...new Set((W.notices||[]).map(n=>n.cat||'Notice'))].map((c,i)=>`<button data-cat="${esc(c)}" class="${i?'':'on'}">${esc(c)}</button>`).join('')}</div><div class="grid" id="list">${(W.notices||[]).map(notice).join('')||none('No notices yet.')}</div>`),
  gallery:()=>sec('Gallery',W.gallery?.length?`<div class="chips">${['All',...new Set(W.gallery.map(g=>g.cat))].map((c,i)=>`<button data-gcat="${esc(c)}" class="${i?'':'on'}">${esc(c)}</button>`).join('')}</div><div id="list">${shots(W.gallery)}</div>`:none('Photos will be added soon.')),
- results(){const R=W.results||[];return sec('Results portal',R.length?`<form class="card noprint" id="rf"><label>Examination and session<select name="x">${R.map((r,i)=>`<option value="${i}">${esc(r.exam+' – '+r.session)}</option>`).join('')}</select></label><label>Class<select name="c"></select></label><label>Roll number<input name="r" inputmode="numeric" required></label><button class="btn">Show result</button></form><div id="res" role="status"></div>`:none('No result has been published yet.'))},
+ results(){const R=W.results||[];return sec('Results portal',R.length?`<form class="card noprint" id="rf"><label>Examination and session<select name="x">${R.map((r,i)=>`<option value="${i}">${esc(r.exam+' – '+r.session)}</option>`).join('')}</select></label><label>Student’s B-Form number<input name="r" inputmode="numeric" maxlength="15" placeholder="31303-1234567-8" autocomplete="off" required></label><button class="btn">Show result</button></form><div id="res" role="status"></div>`:none('No result has been published yet.'))},
  contact(){const q=encodeURIComponent(W.mapQuery||`${W.name}, ${W.address}`);return sec('Contact us',cards([card('Address',W.address),`<article class="card"><h3>Phone</h3><a href="tel:${esc(String(W.phone).replace(/[^\d+]/g,''))}">${esc(W.phone)}</a></article>`,W.email?`<article class="card"><h3>Email</h3><a href="mailto:${esc(W.email)}">${esc(W.email)}</a></article>`:'',card('School timings',W.timings)]))
   +sec('Send us a message',form('Contact form',[['name','Your name','text',1],['phone','Mobile number','tel',1],['message','Message','area',1]],'contact'))
   +sec('Find us',`<iframe title="School location on Google Maps" loading="lazy" src="https://www.google.com/maps?q=${q}&output=embed"></iframe>`)},
@@ -93,7 +93,7 @@ function resultCard(x,r,h){
  const contact=[h.contact&&'Contact: '+h.contact,h.email&&'Email: '+h.email].filter(Boolean).map(esc).join(' &nbsp; ');
  const row=(a,b,c,d)=>`<tr><th>${a}</th>${c?`<td>${esc(b)}</td><th>${c}</th><td>${esc(d)}</td>`:`<td colspan="3">${esc(b)}</td>`}</tr>`;
  return `<div class="result"><div class="rhead">${logo(h.left||W.logo)}<div><b>${esc((h.school||W.name).toUpperCase())}</b>${[h.city,h.address].filter(Boolean).map(v=>`<div>${esc(v)}</div>`).join('')}<div>${contact}</div><strong>${esc(title)}</strong></div>${logo(h.right)}</div>
- <table class="info">${row('STUDENT’S NAME:',r.name)}${row('FATHER’S NAME:',r.father)}${row('ROLL NO.:',r.roll,'CLASS:',r.cls)}${row('POSITION IN CLASS:',r.pos,'FIRST POSITION HOLDER PERCENTAGE:',r.top?r.top+'%':'-')}${row('NO. OF STUDENTS IN CLASS:',r.count??'-','CLASS TEACHER:',r.teacher||'-')}</table>
+ <table class="info">${r.photo?.startsWith('data:image/')?`<tr><th>STUDENT’S NAME:</th><td colspan="2">${esc(r.name)}</td><td rowspan="2" class="face"><img src="${esc(r.photo)}" alt="Student photo"></td></tr><tr><th>FATHER’S NAME:</th><td colspan="2">${esc(r.father)}</td></tr>`:row('STUDENT’S NAME:',r.name)+row('FATHER’S NAME:',r.father)}${row('ROLL NO.:',r.roll,'CLASS:',r.cls)}${row('POSITION IN CLASS:',r.pos,'FIRST POSITION HOLDER PERCENTAGE:',r.top?r.top+'%':'-')}${row('NO. OF STUDENTS IN CLASS:',r.count??'-','CLASS TEACHER:',r.teacher||'-')}</table>
  <table class="marks"><tr><th colspan="7">PROGRESS IN SUBJECTS</th></tr><tr><th>Sr. No.</th><th>Subjects</th><th>Total Marks</th><th>Obtaining Marks</th><th>Subject Percentage</th><th>Subject Result</th><th>Subject Grade</th></tr>
  ${r.subs.map((s,i)=>{const bad=s.res==='FAIL'||s.res==='ABSENT';return`<tr><td>${i+1}</td><td>${esc(s.s)}</td><td>${esc(s.total)}</td><td>${low(s.v,bad)}</td><td>${low(s.p&&s.p!=='-'?s.p+'%':'-',bad)}</td><td>${low(s.res||'-',bad)}</td><td>${esc(s.g||'-')}</td></tr>`}).join('')}
  <tr class="all"><td colspan="2">Over All Result Status</td><td>${esc(r.max)}</td><td>${esc(r.got)}</td><td>${esc(r.pc)}%</td><td>${low(r.result,r.result!=='Pass')}</td><td>${esc(r.grade)}</td></tr>
@@ -101,10 +101,11 @@ function resultCard(x,r,h){
 }
 
 function results(f){
- const fill=()=>f.c.innerHTML=W.results[f.x.value].classes.map(c=>`<option>${esc(c)}</option>`).join('');fill();f.x.onchange=fill;
  f.onsubmit=async e=>{e.preventDefault();const x=W.results[f.x.value],out=$('#res');out.innerHTML='<p>Searching…</p>';
-  try{const r=(await getDoc(doc(db,'publicResults',enc([x.session,x.exam,f.c.value,f.r.value.trim()].join('_'))))).data();
-   if(!r){out.innerHTML='<p>No result found. Check the class and roll number.</p>';return}
+  const n=f.r.value.replace(/\D/g,'');if(n.length!==13){out.innerHTML='<p>Enter the 13 digit B-Form number.</p>';return}
+  try{const id=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(n)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+   const r=(await getDoc(doc(db,'publicResults',enc([x.session,x.exam,id].join('_'))))).data();
+   if(!r){out.innerHTML='<p>No result found. Check the examination and B-Form number.</p>';return}
    let h={};try{h=JSON.parse(await file(x.head))||{}}catch{}
    out.innerHTML=resultCard(x,r,h)+`<p class="noprint"><button class="btn" id="pr">Print / Save as PDF</button></p>`;
    $('#pr').onclick=()=>print();
