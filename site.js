@@ -86,14 +86,27 @@ function show(){
  if(page==='results'&&$('#rf'))results($('#rf'));
 }
 
+function resultCard(x,r,h){
+ const logo=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'<span></span>';
+ const title=(x.exam+(/exam/i.test(x.exam)?'':' Examination')+' - Session '+x.session).toUpperCase();
+ const low=(v,bad)=>bad?`<u><b>${esc(v)}</b></u>`:esc(v);
+ const contact=[h.contact&&'Contact: '+h.contact,h.email&&'Email: '+h.email].filter(Boolean).map(esc).join(' &nbsp; ');
+ const row=(a,b,c,d)=>`<tr><th>${a}</th>${c?`<td>${esc(b)}</td><th>${c}</th><td>${esc(d)}</td>`:`<td colspan="3">${esc(b)}</td>`}</tr>`;
+ return `<div class="result"><div class="rhead">${logo(h.left||W.logo)}<div><b>${esc((h.school||W.name).toUpperCase())}</b>${[h.city,h.address].filter(Boolean).map(v=>`<div>${esc(v)}</div>`).join('')}<div>${contact}</div><strong>${esc(title)}</strong></div>${logo(h.right)}</div>
+ <table class="info">${row('STUDENT’S NAME:',r.name)}${row('FATHER’S NAME:',r.father)}${row('ROLL NO.:',r.roll,'CLASS:',r.cls)}${row('POSITION IN CLASS:',r.pos,'FIRST POSITION HOLDER PERCENTAGE:',r.top?r.top+'%':'-')}${row('NO. OF STUDENTS IN CLASS:',r.count??'-','CLASS TEACHER:',r.teacher||'-')}</table>
+ <table class="marks"><tr><th colspan="7">PROGRESS IN SUBJECTS</th></tr><tr><th>Sr. No.</th><th>Subjects</th><th>Total Marks</th><th>Obtaining Marks</th><th>Subject Percentage</th><th>Subject Result</th><th>Subject Grade</th></tr>
+ ${r.subs.map((s,i)=>{const bad=s.res==='FAIL'||s.res==='ABSENT';return`<tr><td>${i+1}</td><td>${esc(s.s)}</td><td>${esc(s.total)}</td><td>${low(s.v,bad)}</td><td>${low(s.p&&s.p!=='-'?s.p+'%':'-',bad)}</td><td>${low(s.res||'-',bad)}</td><td>${esc(s.g||'-')}</td></tr>`}).join('')}
+ <tr class="all"><td colspan="2">Over All Result Status</td><td>${esc(r.max)}</td><td>${esc(r.got)}</td><td>${esc(r.pc)}%</td><td>${low(r.result,r.result!=='Pass')}</td><td>${esc(r.grade)}</td></tr>
+ <tr class="all"><td colspan="2">Teacher’s Remarks</td><td colspan="5">${esc(r.remark||'')}</td></tr></table></div>`;
+}
+
 function results(f){
  const fill=()=>f.c.innerHTML=W.results[f.x.value].classes.map(c=>`<option>${esc(c)}</option>`).join('');fill();f.x.onchange=fill;
  f.onsubmit=async e=>{e.preventDefault();const x=W.results[f.x.value],out=$('#res');out.innerHTML='<p>Searching…</p>';
   try{const r=(await getDoc(doc(db,'publicResults',enc([x.session,x.exam,f.c.value,f.r.value.trim()].join('_'))))).data();
    if(!r){out.innerHTML='<p>No result found. Check the class and roll number.</p>';return}
-   out.innerHTML=`<div class="result"><h3>${esc(W.name)}<br>${esc(x.exam)} – ${esc(x.session)}</h3><p><b>Name:</b> ${esc(r.name)}<br><b>Father’s name:</b> ${esc(r.father)}<br><b>Class:</b> ${esc(r.cls)} &nbsp; <b>Roll:</b> ${esc(r.roll)}</p>
-   <table><tr><th>Subject</th><th>Total</th><th>Obtained</th></tr>${r.subs.map(s=>`<tr><td>${esc(s.s)}</td><td>${esc(s.total)}</td><td>${esc(s.v)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td><b>${esc(r.max)}</b></td><td><b>${esc(r.got)}</b></td></tr></table>
-   <p><b>Percentage:</b> ${esc(r.pc)}% &nbsp; <b>Grade:</b> ${esc(r.grade)} &nbsp; <b>Result:</b> ${esc(r.result)} &nbsp; <b>Position:</b> ${esc(r.pos)}</p></div><p class="noprint"><button class="btn" id="pr">Print / Save as PDF</button></p>`;
+   let h={};try{h=JSON.parse(await file(x.head))||{}}catch{}
+   out.innerHTML=resultCard(x,r,h)+`<p class="noprint"><button class="btn" id="pr">Print / Save as PDF</button></p>`;
    $('#pr').onclick=()=>print();
   }catch(x){console.error(x);out.innerHTML='<p>The result could not be loaded. Please try again later.</p>'}};
 }

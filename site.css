@@ -39,7 +39,10 @@ h2::after{content:"";display:block;width:56px;height:3px;background:var(--gold);
 form.card{display:grid;gap:12px;max-width:640px}label{font-weight:500;font-size:14px}
 iframe{width:100%;height:360px;border:0;border-radius:16px;box-shadow:var(--sh)}
 table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left}th{background:var(--navy);color:#fff}
-.result{background:#fff;border:3px double var(--navy);border-radius:12px;padding:24px;margin-top:20px;max-width:760px;overflow-x:auto}.result header,.result h3{text-align:center}
+.result{background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;line-height:1.35;border:1px solid var(--line);border-radius:8px;padding:18px;margin-top:20px;max-width:800px}
+.rhead{font-size:clamp(11px,3vw,16px);display:flex;align-items:center;gap:8px;text-align:center;border-bottom:1px solid #000;padding-bottom:10px;margin-bottom:8px}.rhead>div{flex:1;min-width:0}.rhead img,.rhead>span{width:clamp(48px,13vw,100px);flex:none}
+.result table{margin-bottom:8px;font-size:clamp(9px,2.4vw,14px)}.result th,.result td{border:1px solid #000;padding:clamp(2px,1vw,9px) clamp(1px,.8vw,8px);text-align:center;color:#000;background:#fff;overflow-wrap:anywhere}
+.result .info th{text-align:left;width:26%}.result .info td{font-weight:700}.result .marks td:nth-child(2){font-weight:700}.result .all td{font-weight:700;border-top:2px solid #000}
 footer{background:#081736;color:#c6cfe6;padding:44px 0 20px}footer h3{color:#fff;font-size:17px}footer a{color:#e7ecfa;display:block;text-decoration:none;padding:2px 0}footer a:hover{color:var(--gold)}footer small{display:block;border-top:1px solid #ffffff22;margin-top:26px;padding-top:14px;text-align:center}
 #wa{position:fixed;right:16px;bottom:16px;background:#1faa55;color:#fff;border-radius:999px;padding:12px 18px;font-weight:600;text-decoration:none;box-shadow:var(--sh);z-index:9}#wa[hidden]{display:none}
 dialog{border:0;background:#000d;padding:44px 8px;width:100%;height:100%;max-width:100%;max-height:100%;color:#fff}dialog[open]{display:flex;align-items:center;justify-content:center;gap:8px}
@@ -47,4 +50,4 @@ dialog figure{margin:0;text-align:center}dialog img{max-height:78vh}dialog butto
 @media(max-width:1100px){#ham{display:block}nav{display:none;position:absolute;inset:100% 0 auto 0;background:#fff;border-bottom:3px solid var(--gold);padding:10px 20px;max-height:75vh;overflow:auto}nav.open{display:block}nav ul{flex-direction:column}nav ul ul{display:flex;position:static;border:0;box-shadow:none;padding:0 0 0 14px}#find{width:110px}}
 @media(max-width:600px){.hero{padding:56px 0}section{padding:36px 0}.brand{font-size:13px}.brand img{width:38px;height:38px}.bar{flex-wrap:wrap}#sf{order:5;width:100%}#find{width:100%}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-@media print{header,footer,#wa,.noprint{display:none!important}body{background:#fff}section{padding:0}.result{border-color:#000;margin:0}th{color:#000;background:#eee}}
+@media print{header,footer,#wa,.noprint{display:none!important}body{background:#fff}section{padding:0}.result{border:0;margin:0;padding:0;max-width:none}.result table{font-size:13px}#main h2{display:none}@page{size:A4 portrait;margin:10mm}}

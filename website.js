@@ -17,20 +17,30 @@ export function fromExamFile(o){
  const grades=(D.grades?.length?D.grades:[['A+',80],['A',70],['B',60],['C',50],['D',40],['F',0]].map(([name,from])=>({name,from}))).filter(g=>g.name).sort((a,b)=>b.from-a.from);
  const gradeOf=p=>grades.find(g=>p>=Number(g.from))?.name||set.failGrade,r2=n=>Math.round((n+Number.EPSILON)*100)/100;
  const rows=[];let pending=0;
+ const remarkOf=g=>grades.find(x=>x.name===g)?.remark||(D.grades||[]).find(x=>x.name===g)?.remark||REMARK[g]||'';
  D.classes.forEach(c=>{const list=[];
   (c.students||[]).forEach((st,i)=>{
    const subs=(c.subjects||[]).filter(x=>x.name&&(!x.grp||x.grp===st.grp||String(st.grp||'').startsWith(x.grp+' - ')));
    let entered=0,abs=0,fails=0,got=0,max=0;
    const out=subs.map(x=>{const v=st.marks?.[x.id],total=Number(x.total)||0;max+=total;
     if(v!==undefined&&v!==null&&v!==''){entered++;if(v==='A'){abs++;fails++}else{got+=Number(v);if(Number(v)<total*set.passPct/100)fails++}}
-    return{s:x.name,total,v:v??''}});
+    return{s:x.name,total,v:v??'',...mark(v,total,total*set.passPct/100,gradeOf,set.failGrade)}});
    if(!entered)return;if(entered<subs.length||!max){pending++;return}
    const pc=r2(got/max*100),result=abs===subs.length?'Absent':fails>=Number(set.failLimit)||pc<Number(set.minPct)?'Fail':'Pass',n=parseInt(st.roll,10);
    list.push({name:st.name||'',father:st.father||'',cls:c.name,roll:String(n>0?n:i+1),subs:out,got,max,pc:String(pc),result,grade:result==='Pass'?gradeOf(pc):result==='Fail'?set.failGrade:'-',pos:'-'})});
   const key=r=>Math.round(r.got/r.max*1e6),top=[...new Set(list.filter(r=>r.result==='Pass').map(key).sort((a,b)=>b-a))];
-  list.forEach(r=>{if(r.result==='Pass')r.pos=ord(top.indexOf(key(r))+1)});rows.push(...list)});
+  const best=Math.max(0,...list.filter(r=>r.result==='Pass').map(r=>r.got/r.max*100));
+  list.forEach(r=>{if(r.result==='Pass')r.pos=ord(top.indexOf(key(r))+1);Object.assign(r,{count:(c.students||[]).length,top:best?best.toFixed(2):'',teacher:c.teacher||'',remark:remarkOf(r.grade)})});rows.push(...list)});
  const exam=String(set.term).toLowerCase().replace(/\b[a-z]/g,x=>x.toUpperCase()).trim();
- return{exam,session:String(set.session).trim(),rows,pending};
+ const head={school:set.school||'',city:set.city||'',address:set.address||'',contact:set.contact||'',email:set.email||'',left:set.leftLogo||'',right:set.rightLogo||''};
+ return{exam,session:String(set.session).trim(),rows,pending,head};
+}
+const REMARK={'A+':'Excellent Performance. Keep it up.',A:'Very Good Performance. Keep it up.',B:'Good Performance. Further improvement is possible.',C:'Satisfactory. Needs more hard work.',D:'Needs improvement. Work harder.',F:'Fail. Needs special attention.'};
+// percentage, result and grade of one subject
+function mark(v,total,passAt,gradeOf,failGrade){
+ if(v==='A')return{p:'-',res:'ABSENT',g:'-'};
+ const p=total?+v/total*100:0,pass=+v>=passAt;
+ return{p:p.toFixed(2),res:pass?'PASS':'FAIL',g:pass?gradeOf(p):failGrade};
 }
 const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
 async function photo(f){const img=await createImageBitmap(f);let max=1600,q=.82,out;
@@ -67,7 +77,7 @@ export async function website(m,{db,S,esc,say,fail}){
   $('#gf').onsubmit=e=>{e.preventDefault();const f=e.target;run(f.querySelector('button'),async()=>{for(const file of f.elements.files.files){if(W.gallery.length>=150)break;W.gallery.unshift({id:await upload(await photo(file)),cat:f.elements.cat.value,caption:f.elements.caption.value.trim()});await put()}})};
   m.querySelectorAll('[data-nd]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this notice?',{danger:true}))return;run(b,async()=>{const[n]=W.notices.splice(+b.dataset.nd,1);await put();await drop(n.pdf)})});
   m.querySelectorAll('[data-gd]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this photo?',{danger:true}))return;run(b,async()=>{const[g]=W.gallery.splice(+b.dataset.gd,1);await put();await drop(g.id)})});
-  m.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this result from the website?',{danger:true}))return;run(b,async()=>{const r=W.results[+b.dataset.un];await erase(r.ids);W.results.splice(+b.dataset.un,1);await put()})});
+  m.querySelectorAll('[data-un]').forEach(b=>b.onclick=async()=>{if(!await ask('Remove this result from the website?',{danger:true}))return;run(b,async()=>{const r=W.results[+b.dataset.un];await erase(r.ids);W.results.splice(+b.dataset.un,1);await put();await drop(r.head)})});
   $('#iq').onclick=()=>inbox($('#inq')).catch(fail);
   $('#exf').onchange=e=>importFile(e.target).catch(fail);
   exams($('#ex'),$('#pub')).catch(fail);
@@ -84,20 +94,22 @@ export async function website(m,{db,S,esc,say,fail}){
      const list=(await getDocs(collection(db,'students'))).docs.map(d=>d.data()).filter(s=>s.cls===e.cls&&s.sec===e.sec&&(s.status||'Active')==='Active');
      const marks={};(await getDocs(collection(db,'examMarks'))).docs.map(d=>d.data()).filter(x=>x.examId===e.id).forEach(x=>marks[x.subject]=x.marks);
      const rows=[];
-     list.forEach(s=>{let got=0,max=0,failed=0,missing=false;const subs=e.papers.map(p=>{const v=marks[p.s]?.[s.adm];if(v===undefined||v==='')missing=true;const n=v==='A'?0:+v||0;got+=n;max+=p.total;if(n/p.total*100<e.pass)failed++;return{s:p.s,total:p.total,v:v??''}});
+     list.forEach(s=>{let got=0,max=0,failed=0,missing=false;const subs=e.papers.map(p=>{const v=marks[p.s]?.[s.adm];if(v===undefined||v==='')missing=true;const n=v==='A'?0:+v||0;got+=n;max+=p.total;if(n/p.total*100<e.pass)failed++;return{s:p.s,total:p.total,v:v??'',...mark(v,p.total,p.total*e.pass/100,grade,'F')}});
       if(missing||!max||!String(s.roll||'').trim())return;const pc=got/max*100,pass=failed<=e.allow&&pc>=e.pass;
-      rows.push({name:s.name,father:s.father||'',cls:label,roll:String(s.roll).trim(),subs,got,max,pc:pc.toFixed(1),result:pass?'Pass':'Fail',grade:pass?grade(pc):'F',pos:'-'})});
+      rows.push({count:list.length,teacher:e.incharge||'',name:s.name,father:s.father||'',cls:label,roll:String(s.roll).trim(),subs,got,max,pc:pc.toFixed(2),result:pass?'Pass':'Fail',grade:pass?grade(pc):'F',pos:'-'})});
      const top=[...new Set(rows.filter(r=>r.result==='Pass').map(r=>r.got).sort((a,b)=>b-a))];
-     rows.forEach(r=>{if(r.result==='Pass')r.pos=ord(top.indexOf(r.got)+1);const id=idOf([session,exam,label,r.roll].join('_'));if(docs.has(id))twice.add(id);docs.set(id,r)});
+     const best=top.length&&rows.find(r=>r.result==='Pass'&&r.got===top[0]).pc;
+     rows.forEach(r=>{r.top=best||'';r.remark=REMARK[r.grade]||'';if(r.result==='Pass')r.pos=ord(top.indexOf(r.got)+1);const id=idOf([session,exam,label,r.roll].join('_'));if(docs.has(id))twice.add(id);docs.set(id,r)});
      if(rows.length)classes.push(label)}
-    return publish(session,exam,docs,classes,twice)})};
+    return publish(session,exam,docs,classes,twice,{school:S.name,city:'',address:S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan',contact:S.phone||'0685953318',email:W.email||'',left:S.logo||'',right:S.logo2||''})})};
  }
- async function publish(session,exam,docs,classes,twice){
+ async function publish(session,exam,docs,classes,twice,head){
   twice.forEach(id=>docs.delete(id));
   if(!docs.size)throw new Error('No student has complete marks for this exam');
   const old=W.results.find(r=>r.exam===exam&&r.session===session);if(old)await erase(old.ids);
+  const headId=await upload(JSON.stringify(head));
   const list=[...docs];for(let i=0;i<list.length;i+=100){const b=writeBatch(db);list.slice(i,i+100).forEach(([id,r])=>b.set(doc(db,'publicResults',id),r));await b.commit()}
-  W.results=[{exam,session,classes:classes.filter(c=>list.some(([,r])=>r.cls===c)),ids:[...docs.keys()]},...W.results.filter(r=>r!==old)];await put();
+  W.results=[{exam,session,classes:classes.filter(c=>list.some(([,r])=>r.cls===c)),ids:[...docs.keys()],head:headId},...W.results.filter(r=>r!==old)];await put();await drop(old?.head);
   if(twice.size)return(`${twice.size} roll number(s) are used by more than one student, so those results were not published. Correct the roll numbers and publish again.`);
  }
  async function importFile(input){
@@ -108,7 +120,7 @@ export async function website(m,{db,S,esc,say,fail}){
   if(!await ask(`Publish ${x.exam} – ${x.session}: ${x.rows.length} students, classes ${classes.join(', ')}.${x.pending?` ${x.pending} student(s) with missing marks are left out.`:''}${replaces?' This REPLACES the published result of the same name.':''}`))return;
   run(input,async()=>{const docs=new Map(),twice=new Set();
    x.rows.forEach(r=>{const id=idOf([x.session,x.exam,r.cls,r.roll].join('_'));if(docs.has(id))twice.add(id);docs.set(id,r)});
-   return publish(x.session,x.exam,docs,classes,twice)});
+   return publish(x.session,x.exam,docs,classes,twice,x.head)});
  }
  async function inbox(out){
   const list=(await getDocs(collection(db,'inquiries'))).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
