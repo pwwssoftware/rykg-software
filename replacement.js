@@ -30,7 +30,7 @@ export async function replacement({res,D,db,me,esc,say,fail}){
    marked=D.teachers.filter(t=>{const hit=people.filter(p=>words(t.short).every(w=>words(p.name).includes(w)));return hit.length===1&&off.has(hit[0].emp)}).map(t=>t.short)}catch{}
   const on=new Set(saved?saved.leave:marked);
   body.innerHTML=`<p class="noprint"><b>Teachers on leave</b> (ticked from attendance where the name matches; please check)</p><div class="noprint" style="display:flex;flex-wrap:wrap;gap:6px 16px">${D.teachers.map(t=>`<label><input type="checkbox" value="${esc(t.short)}" ${on.has(t.short)?'checked':''}> ${esc(t.short)}</label>`).join('')}</div><p class="noprint"><button class="go" id="mk">Find replacements</button></p><div id="sl" class="noprint"></div>`;
-  body.querySelector('#mk').onclick=()=>slots(date,dn,[...body.querySelectorAll(':checked')].map(x=>x.value),saved);
+  body.querySelector('#mk').onclick=()=>slots(date,dn,[...body.querySelectorAll('input:checked')].map(x=>x.value),saved);
   if(saved){slots(date,dn,saved.leave,saved);proforma(saved)}
  }
 
@@ -79,8 +79,18 @@ export async function replacement({res,D,db,me,esc,say,fail}){
   const names=[...new Set(a.slots.map(x=>x.sub).filter(Boolean))],dn=new Date(a.date+'T12:00').getDay(),nice=a.date.split('-').reverse().join('.');
   const mine=t=>a.slots.filter(x=>x.sub===t),num=t=>{const d=String(D.phones[t]||'').split(/[\/,;&]/)[0].replace(/\D/g,'');return d.startsWith('0')?'92'+d.slice(1):d.length===10?'92'+d:d};
   const link=t=>'https://wa.me/'+num(t)+'?text='+encodeURIComponent(`${schoolName()}\nReplacement periods on ${nice}\nDear ${t}, please take:\n${mine(t).map(x=>`Period ${x.p} (${when(x.p,dn)}), Class ${cl(...x.cls.split('|'))}, ${x.subject}, in place of ${x.absent}`).join('\n')}\nPlease confirm. Thank you.`);
-  out.insertAdjacentHTML('beforeend',`<div class="noprint"><h3>Send to assigned teachers</h3>${table(['Teacher','Periods','WhatsApp number','Send'],names.map((t,i)=>[esc(t),mine(t).map(x=>x.p).join(', '),`<input data-ph="${i}" value="${esc(D.phones[t]||'')}" inputmode="tel">`,`<a data-w="${i}" target="_blank" rel="noopener" href="${link(t)}">WhatsApp message</a> <button data-s="${i}">PDF slip</button>`]))}<div id="slip"></div></div>`);
-  out.querySelectorAll('[data-ph]').forEach(e=>e.onchange=async()=>{const t=names[e.dataset.ph];D.phones[t]=e.value.trim();out.querySelector(`[data-w="${e.dataset.ph}"]`).href=link(t);try{await setDoc(doc(db,'timetable','main'),D)}catch(x){fail(x)}});
+  out.insertAdjacentHTML('beforeend',`<div class="noprint"><h3>Send to assigned teachers</h3><p><a id="wall" class="go" target="_blank" rel="noopener"></a> <a id="wgrp" target="_blank" rel="noopener">One message for all (staff group)</a></p><p id="winfo"></p>${table(['Teacher','Periods','WhatsApp number','Send'],names.map((t,i)=>[esc(t),mine(t).map(x=>x.p).join(', '),`<input data-ph="${i}" value="${esc(D.phones[t]||'')}" inputmode="tel">`,`<a data-w="${i}" target="_blank" rel="noopener" href="${link(t)}">WhatsApp message</a> <button data-s="${i}">PDF slip</button>`]))}<div id="slip"></div></div>`);
+  // WhatsApp opens one chat at a time, so this button moves to the next teacher after each tap
+  let at=0;const all1=out.querySelector('#wall'),grp=out.querySelector('#wgrp');
+  all1.style.cssText='display:inline-block;padding:8px 16px;border-radius:8px;background:#0d5c46;color:#fff;text-decoration:none';
+  grp.href='https://wa.me/?text='+encodeURIComponent(`${schoolName()}\nReplacement periods on ${nice}\n\n${names.map(t=>`*${t}*\n${mine(t).map(x=>`Period ${x.p} (${when(x.p,dn)}), Class ${cl(...x.cls.split('|'))}, ${x.subject}, in place of ${x.absent}`).join('\n')}`).join('\n\n')}\n\nPlease confirm. Thank you.`);
+  const queue=()=>names.filter(t=>num(t).length>=11);
+  const step=()=>{const q=queue(),missing=names.filter(t=>!q.includes(t));if(at>q.length)at=0;
+   if(at<q.length){all1.href=link(q[at]);all1.textContent=`Send to all: ${at+1} of ${q.length} – ${q[at]}`}else{all1.removeAttribute('href');all1.textContent=q.length?`All ${q.length} opened. Tap to start again`:'No WhatsApp numbers'}
+   out.querySelector('#winfo').textContent=missing.length?'No valid number for: '+missing.join(', '):''};
+  all1.onclick=()=>{const done=at>=queue().length;setTimeout(()=>{at=done?0:at+1;step()},0)};
+  step();
+  out.querySelectorAll('[data-ph]').forEach(e=>e.onchange=async()=>{const t=names[e.dataset.ph];D.phones[t]=e.value.trim();out.querySelector(`[data-w="${e.dataset.ph}"]`).href=link(t);at=0;step();try{await setDoc(doc(db,'timetable','main'),D)}catch(x){fail(x)}});
   out.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const t=names[b.dataset.s],box=out.querySelector('#slip');
    box.innerHTML=`<div style="background:#fff;color:#000;padding:8px">${banner('Replacement Slip – '+nice,'Teacher: '+t)}${table(['Period','Time','Class','Subject','In place of','Signature'],mine(t).map(x=>[x.p,when(x.p,dn),esc(cl(...x.cls.split('|'))),esc(x.subject),esc(x.absent),'']))}<p>${esc(D.repNote||'')}</p></div><button id="ss">Share PDF on WhatsApp</button>`;
    box.querySelector('#ss').onclick=e=>share(e.target,box.firstElementChild,'Replacement '+t+' '+nice,D.phones[t]);box.scrollIntoView()});
