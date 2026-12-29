@@ -28,6 +28,8 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 .cv{background:#fff;color:#000;font:12px/1.4 Arial,sans-serif;max-width:190mm;margin:auto;break-inside:avoid}.cvh{display:flex;gap:12px;align-items:center;border-bottom:3px solid #12483f;padding-bottom:8px}.cvh div{flex:1;text-align:center}.cvh img{width:70px;height:70px;object-fit:contain}.cvh h2{margin:0;font-size:17px;color:#12483f}
 .cvn{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin:10px 0}.cvn h1{margin:0;font-size:22px}.cvn img{width:96px;height:120px;object-fit:cover;border:1px solid #888}
 .cvg{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}.cvg p{display:grid;grid-template-columns:42% 1fr;margin:0;padding:4px 0;border-bottom:1px solid #ddd}.cvg span{color:#555}
+#utw{grid-column:1/-1}#utw details,dialog.pick details{margin-bottom:6px}#utw details label,dialog.pick details label{white-space:nowrap}#utw input[type=checkbox]{width:18px}[hidden]{display:none!important}
+dialog.pick{width:min(94vw,640px);max-height:88vh;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text)}
 </style>
 <link rel="stylesheet" href="./theme.css">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -203,6 +205,20 @@ async function totals(m){
  set('k3',a.docs.filter(d=>d.data().d?.[today.slice(8)]==='P').length);
 }
 
+// every class-section with tick boxes for its subjects; keys are "class|section|subject"
+const slotList=()=>S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>[c.name,x]));
+function subjectPicker(all,teach=[]){
+ const subjectsFor=c=>{const line=(S.classSubjects||'').split('\n').find(l=>l.split(':')[0].trim()===c);return line?line.slice(line.indexOf(':')+1).split(',').map(x=>x.trim()).filter(Boolean):all};
+ const slots=slotList().map(([c,x])=>c+'|'+x);
+ // keep saved subjects even if the class or subject list has changed since
+ teach.forEach(k=>{const slot=k.split('|').slice(0,2).join('|');if(!slots.includes(slot))slots.push(slot)});
+ return slots.map(slot=>{const[c,x]=slot.split('|'),mine=teach.filter(k=>k.startsWith(slot+'|')),subs=[...new Set([...subjectsFor(c),...mine.map(k=>k.slice(slot.length+1))])];
+  return `<details data-slot="${esc(slot)}" ${mine.length?'open':''}><summary>${esc(c+' - '+x)} <span>${mine.length?'('+mine.length+')':''}</span></summary><div>${subs.map(j=>`<label><input type="checkbox" data-t value="${esc(slot+'|'+j)}" ${teach.includes(slot+'|'+j)?'checked':''}> ${esc(j)}</label>`).join('')}</div></details>`}).join('');
+}
+const ticked=root=>[...root.querySelectorAll('[data-t]:checked')].map(x=>x.value);
+const teachData=teach=>({teach,sections:[...new Set(teach.map(k=>k.split('|').slice(0,2).join('|')))]});
+const countTicks=root=>root.addEventListener('change',e=>{if(!e.target.matches('[data-t]'))return;const d=e.target.closest('details'),n=ticked(d).length;d.querySelector('summary span').textContent=n?'('+n+')':''});
+
 async function users(m){
  const {SUBJECTS}=await import('./tests.js');
  const list=(await getDocs(collection(db,'users'))).docs.map(d=>({id:d.id,...d.data()}));
@@ -211,21 +227,57 @@ async function users(m){
  m.innerHTML=`<form class="box"><h3>New user</h3>
  <label>Name<input id="un" required></label><label>Email<input id="ue" type="email" required dir="ltr"></label>
  <label>Temporary password (8+)<input id="up" minlength="8" required dir="ltr"></label>
- <label>Role<select id="ur">${opts('teacher')}</select></label><button class="go">Create user</button></form>
- <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>${t('Account')}</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button> <button data-pw="${u.id}">Reset password</button> <button data-del="${u.id}" ${u.id===me.id?'disabled':''}>Delete</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><select data-s="${u.id}"><option value="">Class</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}">${esc(c.name+' - '+x)}</option>`)).join('')}</select><select data-j="${u.id}"><option value="">Add subject</option>${SUBJECTS.map(j=>`<option>${esc(j)}</option>`).join('')}</select>`:''}</td></tr>`).join('')}</table></div>`;
- m.querySelector('form').onsubmit=async e=>{e.preventDefault();
+ <label>Personal ID<input id="uid" dir="ltr"></label><p id="uinfo" role="status"></p>
+ <label>Role<select id="ur">${opts('teacher')}</select></label>
+ <label id="uclw" hidden>Class in-charge of<select id="ucl"><option value="">Select class</option>${slotList().map(([c,x])=>`<option value="${esc(c+'|'+x)}">${esc(c+' - '+x)}</option>`).join('')}</select></label>
+ <div id="utw"><b>Classes and subjects</b><p>Open a class and tick the subjects.</p>${subjectPicker(SUBJECTS)}</div>
+ <button class="go">Create user</button></form>
+ <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>Account</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button> <button data-pw="${u.id}">Reset password</button> <button data-del="${u.id}" ${u.id===me.id?'disabled':''}>Delete</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><button data-ts="${u.id}">Choose subjects</button>`:''}</td></tr>`).join('')}</table></div>`;
+ const form=m.querySelector('form'),teaches=()=>['teacher','classteacher'].includes($('#ur').value);
+ const showFields=()=>{$('#uclw').hidden=$('#ur').value!=='classteacher';$('#utw').hidden=!teaches()};
+ $('#ur').onchange=showFields;showFields();countTicks(form);
+ $('#ucl').onchange=()=>{const d=[...form.querySelectorAll('[data-slot]')].find(x=>x.dataset.slot===$('#ucl').value);if(d)d.open=true};
+ // Personal ID -> name from Staff, subjects and in-charge class from the time table
+ let auto=[];
+ $('#uid').onchange=async()=>{const emp=$('#uid').value.trim(),info=$('#uinfo');
+  const boxes=[...form.querySelectorAll('[data-t]')],mark=(b,on)=>{if(b.checked===on)return false;b.checked=on;b.dispatchEvent(new Event('change',{bubbles:true}));return true};
+  auto.forEach(b=>mark(b,false));auto=[];info.textContent='';if(!emp)return;
+  try{const{fromTimetable}=await import('./ttlink.js');
+   const[p,r]=await Promise.all([getDoc(doc(db,'staff',encodeURIComponent(emp).replace(/\./g,'%2E'))),fromTimetable(db,emp,S,SUBJECTS)]);
+   if($('#uid').value.trim()!==emp)return;
+   if(p.exists()&&!$('#un').value.trim())$('#un').value=p.data().name||'';
+   if(!r){info.textContent='This ID is not linked in the time table. Tick the subjects yourself.';return}
+   auto=boxes.filter(b=>r.teach.includes(b.value)&&mark(b,true));auto.forEach(b=>b.closest('details').open=true);
+   if(teaches()){$('#ur').value=r.incharge.length?'classteacher':'teacher';$('#ucl').value=r.incharge[0]||'';showFields()}
+   info.textContent=`Time table: ${r.teach.length} subjects ticked.`+(r.missed.length?' Please tick yourself: '+r.missed.join(', '):'');
+  }catch(x){fail(x)}};
+ form.onsubmit=async e=>{e.preventDefault();
+  const role=$('#ur').value,emp=$('#uid').value.trim(),name=$('#un').value,[cls='',sec='']=role==='classteacher'?$('#ucl').value.split('|'):[];
+  if(teaches()&&!emp)return say('Enter the Personal ID');
+  if(role==='classteacher'&&!cls)return say('Select the in-charge class');
+  const same=emp&&list.find(u=>u.emp===emp);if(same)return say('This Personal ID is already used by '+same.name);
+  const teach=teaches()?ticked(form):[];
+  if(teaches()&&!teach.length&&!await ask('No subject is ticked. Create the user without subjects?'))return;
+  const go=form.querySelector('.go');go.disabled=true;
   // separate connection so the admin stays logged in
   const extra=initializeApp(config,'new'+Date.now());
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
-   await setDoc(doc(db,'users',c.user.uid),{name:$('#un').value,email,role:$('#ur').value,active:true});say('User created');render()}
-  catch(x){fail(x)}finally{await deleteApp(extra)}};
+   await setDoc(doc(db,'users',c.user.uid),{name,email,role,active:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
+  catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
  cardify(m.querySelector('.usr'));m.querySelector('form').classList.add('fgrid');
  m.querySelectorAll('[data-n]').forEach(s=>s.onchange=()=>{const name=s.value.trim(),u=list.find(x=>x.id===s.dataset.n);if(!name){s.value=u.name;return}updateDoc(doc(db,'users',u.id),{name}).then(()=>{u.name=name;if(u.id===me.id)me.name=name;say('Name saved');render()}).catch(fail)});
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});
  m.querySelectorAll('[data-e]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.e),{emp:s.value.trim()}).then(()=>say('Saved')).catch(fail));
- const setTeach=(id,teach)=>updateDoc(doc(db,'users',id),{teach,sections:[...new Set(teach.map(k=>k.split('|').slice(0,2).join('|')))]}).then(()=>{say('Saved');render()}).catch(fail);
- m.querySelectorAll('[data-j]').forEach(j=>j.onchange=()=>{const id=j.dataset.j,slot=m.querySelector(`[data-s="${id}"]`).value;if(!slot){j.value='';return say('Select the class first')}setTeach(id,[...new Set([...(list.find(x=>x.id===id).teach||[]),slot+'|'+j.value])])});
+ const setTeach=(id,teach)=>updateDoc(doc(db,'users',id),teachData(teach)).then(()=>{say('Saved');render()}).catch(fail);
+ m.querySelectorAll('[data-ts]').forEach(b=>b.onclick=()=>{const u=list.find(x=>x.id===b.dataset.ts),d=document.createElement('dialog');d.className='pick';
+  d.innerHTML=`<h3>Subjects – ${esc(u.name)}</h3>${subjectPicker(SUBJECTS,u.teach||[])}<p>${u.emp?'<button data-tt>Tick from time table</button> ':''}<button data-no>Cancel</button> <button class="go" data-ok>Save</button></p>`;
+  document.body.append(d);countTicks(d);d.onclose=()=>d.remove();
+  const tb=d.querySelector('[data-tt]');if(tb)tb.onclick=async()=>{try{const{fromTimetable}=await import('./ttlink.js'),r=await fromTimetable(db,u.emp,S,SUBJECTS);
+   if(!r)return say('This ID is not linked in the time table');
+   d.querySelectorAll('[data-t]').forEach(x=>{const on=r.teach.includes(x.value);if(x.checked!==on){x.checked=on;x.dispatchEvent(new Event('change',{bubbles:true}));if(on)x.closest('details').open=true}});
+   await ask(r.missed.length?'Ticked from the time table. Please tick yourself: '+r.missed.join(', '):'Ticked from the time table. Press Save to keep it.')}catch(x){fail(x)}};
+  d.querySelector('[data-no]').onclick=()=>d.close();d.querySelector('[data-ok]').onclick=()=>{const teach=ticked(d);d.close();setTeach(u.id,teach)};d.showModal()});
  m.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>setTeach(b.dataset.x,list.find(x=>x.id===b.dataset.x).teach.filter(k=>k!==b.dataset.k)));
  // Firebase sends the user a link to choose a new password; the admin never sees it
  m.querySelectorAll('[data-pw]').forEach(b=>b.onclick=async()=>{const u=list.find(x=>x.id===b.dataset.pw);if(!await ask(`Send a password reset link to ${u.email}?`))return;sendPasswordResetEmail(auth,u.email).then(()=>say('Reset link sent to '+u.email)).catch(fail)});

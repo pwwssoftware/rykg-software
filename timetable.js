@@ -82,10 +82,11 @@ export async function timetable(m,{db,me,esc,say,fail}){
   res.innerHTML=`<form><h3>Change timings</h3>${inp('Title','tl',T.title)}<div class="two">${inp('Assembly start (Mon–Thu, Sat)','s1',T.startMT,'time')}${inp('Assembly start (Friday)','s2',T.startFri,'time')}</div>${inp('Assembly programme','ap',T.programme??'Tilwat Quran Pak, Naat, Teacher address, National Anthem')}
   ${T.rows.map((r,i)=>{const n=/^\d/.test(r.label)?'Period '+r.label:r.label;return`<div class="two">${inp(esc(n)+' – Mon–Thu, Sat (min)','m'+i,r.mt,'number')}${inp('Friday (min, blank = none)','f'+i,fr(r.fr),'number')}</div>`}).join('')}
   <button class="go">Save timings</button><p><small>Start and end times are worked out automatically from the minutes.</small></p></form>
-  <form id="o"><label>Teachers, one per line<textarea id="th" rows="12">${esc(D.teachers.map(t=>t.short).join('\n'))}</textarea></label><label>Government holidays (yyyy-mm-dd, one per line)<textarea id="ho" rows="4">${esc(D.holidays.join('\n'))}</textarea></label><button class="go">Save teachers & holidays</button></form><style>.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}form label{display:block}textarea{width:100%}</style>`;
+  <form id="o"><label>Teachers, one per line<textarea id="th" rows="12">${esc(D.teachers.map(t=>t.short).join('\n'))}</textarea></label><label>Government holidays (yyyy-mm-dd, one per line)<textarea id="ho" rows="4">${esc(D.holidays.join('\n'))}</textarea></label><button class="go">Save teachers & holidays</button></form><div id="lk">Loading staff…</div><style>.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}form label{display:block}textarea{width:100%}</style>`;
   const v=id=>res.querySelector('#'+id).value,lines=id=>v(id).split('\n').map(x=>x.trim()).filter(Boolean);
   res.querySelector('form').onsubmit=e=>{e.preventDefault();D.timings={...T,title:v('tl'),startMT:v('s1'),startFri:v('s2'),programme:v('ap'),rows:T.rows.map((r,i)=>({label:r.label,mt:+v('m'+i)||0,fr:v('f'+i)===''?null:+v('f'+i)}))};save()};
   res.querySelector('#o').onsubmit=e=>{e.preventDefault();D.teachers=lines('th').map(n=>D.teachers.find(t=>t.short===n)||{short:n});D.holidays=lines('ho');save()};
+  import('./ttlink.js').then(x=>x.linkForm(res.querySelector('#lk'),{D,db,esc,say,fail,done:draw})).catch(fail);
  }
  draw();
 }
