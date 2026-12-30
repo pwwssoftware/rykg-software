@@ -56,6 +56,7 @@ const tests=async(...a)=>(await import('./tests.js')).tests(...a);
 const exams=async(...a)=>(await import('./exams.js')).exams(...a);
 const timetable=async(...a)=>(await import('./timetable.js')).timetable(...a);
 import {clearCache} from './db.js';
+import {toEmail,noEmail,watch,changePassword,bulkPanel} from './accounts.js';
 import {fees} from './fees.js';
 const later=name=>async(...a)=>(await import(`./${name}.js`))[name](...a);
 const PAGES={bus:later('bus'),letters:later('letters'),messages:later('messages'),website:later('website')};
@@ -156,10 +157,10 @@ const save=async()=>{await setDoc(doc(db,'settings','school'),S);say('Saved')};
 
 function login(){
  dir();app.className='';const lg=getLS('logo');app.innerHTML=`<div class="lg"><form class="box">${lg?.startsWith('data:image/')?`<img src="${esc(lg)}" alt="">`:'<div style="font-size:56px">🎓</div>'}<h2 style="margin:4px 0">${esc(getLS('school')||S.name)}</h2><p>Welcome. Please log in.</p>
- <label>Email<input id="em" type="email" required dir="ltr"></label><label>Password<input id="pw" type="password" required dir="ltr"></label>
+ <label>Staff ID or email<input id="em" required dir="ltr"></label><label>Password<input id="pw" type="password" required dir="ltr"></label>
  <button class="go" style="width:100%">Log in</button><button type="button" id="fp">Forgot password</button></form></div>`;
- $('form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(auth,$('#em').value,$('#pw').value).catch(fail)};
- $('#fp').onclick=()=>$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
+ $('form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(fail)};
+ $('#fp').onclick=()=>$('#em').value&&noEmail(toEmail($('#em').value))?say('Ask the admin for a new login'):$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
 const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me.role)));
 
@@ -232,7 +233,7 @@ async function users(m){
  <label id="uclw" hidden>Class in-charge of<select id="ucl"><option value="">Select class</option>${slotList().map(([c,x])=>`<option value="${esc(c+'|'+x)}">${esc(c+' - '+x)}</option>`).join('')}</select></label>
  <div id="utw"><b>Classes and subjects</b><p>Open a class and tick the subjects.</p>${subjectPicker(SUBJECTS)}</div>
  <button class="go">Create user</button></form>
- <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>Account</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button> <button data-pw="${u.id}">Reset password</button> <button data-del="${u.id}" ${u.id===me.id?'disabled':''}>Delete</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><button data-ts="${u.id}">Choose subjects</button>`:''}</td></tr>`).join('')}</table></div>`;
+ <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>Account</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button> <button data-pw="${u.id}" ${noEmail(u.email)?'hidden':''}>Reset password</button> <button data-nl="${u.id}" ${u.id===me.id?'disabled':''}>New login</button> <button data-del="${u.id}" ${u.id===me.id?'disabled':''}>Delete</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><button data-ts="${u.id}">Choose subjects</button>`:''}</td></tr>`).join('')}</table></div>`;
  const form=m.querySelector('form'),teaches=()=>['teacher','classteacher'].includes($('#ur').value);
  const showFields=()=>{$('#uclw').hidden=$('#ur').value!=='classteacher';$('#utw').hidden=!teaches()};
  $('#ur').onchange=showFields;showFields();countTicks(form);
@@ -262,9 +263,9 @@ async function users(m){
   // separate connection so the admin stays logged in
   const extra=initializeApp(config,'new'+Date.now());
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
-   await setDoc(doc(db,'users',c.user.uid),{name,email,role,active:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
+   await setDoc(doc(db,'users',c.user.uid),{name,email,role,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
   catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
- cardify(m.querySelector('.usr'));m.querySelector('form').classList.add('fgrid');
+ cardify(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
  m.querySelectorAll('[data-n]').forEach(s=>s.onchange=()=>{const name=s.value.trim(),u=list.find(x=>x.id===s.dataset.n);if(!name){s.value=u.name;return}updateDoc(doc(db,'users',u.id),{name}).then(()=>{u.name=name;if(u.id===me.id)me.name=name;say('Name saved');render()}).catch(fail)});
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});
@@ -319,10 +320,11 @@ function tabman(m){
 
 const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
  onAuthStateChanged(auth,async u=>{clearCache();try{
-  if(!u)return login();
+  if(!u){watch();return login()}
   const p=await getDoc(doc(db,'users',u.uid));
   if(!p.exists()||!p.data().active){say('Account is not active');return signOut(auth)}
-  me={id:u.uid,...p.data()};
+  me={id:u.uid,...p.data()};watch(db,auth,u.uid);
+  if(me.mustChange)return changePassword(app,{db,auth,say,fail});
   const s=await getDoc(doc(db,'settings','school'));S={...structuredClone(DEF),...(s.data()||{})};
   S.classes.forEach(c=>c.sections=String(c.sections||'').trim()||'A');
   render();
