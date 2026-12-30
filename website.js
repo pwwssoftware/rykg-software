@@ -128,7 +128,8 @@ export async function website(m,{db,S,esc,say,fail}){
   for(const r of rows){const n=digits(r.bform);if(n.length!==13){noB.push(r.name);continue}
    const id=idOf([session,exam,await sha(n)].join('_'));seen.set(id,(seen.get(id)||0)+1);docs.set(id,r)}
   let shared=0;seen.forEach((n,id)=>{if(n>1){shared+=n;docs.delete(id)}});
-  if(!docs.size)throw new Error('Nothing to publish: no matching student has a 13 digit B-Form number in the Students tab');
+  if(!rows.length)throw new Error('Nothing to publish: no student has marks in every subject and a roll number. B-Form numbers were not checked yet.');
+  if(!docs.size)throw new Error(`Nothing to publish: ${rows.length} results found. ${noB.length} have no matching 13 digit B-Form${noB.length?' ('+noB.slice(0,5).join(', ')+')':''}, ${shared} share a B-Form number.`);
   const old=W.results.find(r=>r.exam===exam&&r.session===session);if(old)await erase(await idsOf(old));
   const headId=await upload(JSON.stringify(head)),index='idx_'+newId();
   await setDoc(doc(db,'website',index),{ids:[...docs.keys()]});
