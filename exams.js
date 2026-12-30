@@ -1,7 +1,8 @@
 import {doc,getDoc,getDocs,collection,query,where,setDoc,writeBatch} from "./db.js";
 import {SUBJECTS} from "./tests.js";
 const NAMES=['1st Term','Mid Term','Annual Examination','Pre-Board','December Test'];
-const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';
+const LIMITS=[80,70,60,50,40];
+const grade=(p,g=LIMITS)=>['A+','A','B','C','D'].find((x,i)=>p>=g[i])||'F';
 const REMARK={'A+':'Excellent Performance. Keep it up.',A:'Very Good Performance. Keep it up.',B:'Good Performance. Further improvement is possible.',C:'Satisfactory. Needs more hard work.',D:'Needs improvement. Work harder.',F:'Fail. Needs special attention.'};
 const board=c=>/^(9|10|11|12|IX|X|XI|XII)$|Year/i.test(c);
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
@@ -105,7 +106,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
    const g=on?G.list.find(x=>x.id===map[snapIds[e.cls+'|'+e.sec].get(s)]?.g):null;if(on&&!g)incomplete=true;
    const subs=e.papers.map(p=>{if(g&&![...g.comp,...g.el].includes(p.s))return{...p,v:'—',off:true,pc:NaN};const v=marks[p.s]?.[s.adm];if(v===undefined||v===''){missing++;incomplete=true}const n=v==='A'?0:+v||0,pc=n/p.total*100;got+=n;max+=p.total;if(pc<e.pass)failed++;return{...p,v:v??'-',pc}});
    const pc=max?got/max*100:0,pass=!incomplete&&failed<=e.allow&&pc>=e.pass;
-   return{s,g:g?.id||'',gn:g?.name||'',subs,got,max,pc,result:incomplete?'Incomplete':pass?'Pass':'Fail',grade:pass?grade(pc):incomplete?'-':'F',pos:'-'}});
+   return{s,g:g?.id||'',gn:g?.name||'',subs,got,max,pc,result:incomplete?'Incomplete':pass?'Pass':'Fail',grade:pass?grade(pc,e.grades):incomplete?'-':'F',pos:'-'}});
   // positions are separate for each group
   for(const k of new Set(rows.map(r=>r.g))){const pass=rows.filter(r=>r.g===k&&r.result==='Pass'),marksList=[...new Set(pass.map(r=>r.got))].sort((a,b)=>b-a);pass.forEach(r=>r.pos=ord(marksList.indexOf(r.got)+1))}
   return{rows,missing};
@@ -167,7 +168,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
    <div class="xst">${heading}<h4>TEACHER EVALUATION STATISTICS</h4><table>${[['Teacher Name',...stat.map(x=>x.p.teacher||'')],['Subject Name',...stat.map(x=>x.p.s)],['Total Marks',...stat.map(x=>x.p.total)],['Pass Students',...stat.map(x=>x.ok)],['Fail Students',...stat.map(x=>x.no)],['Absent Students',...stat.map(x=>x.ab)],['Pass %age',...stat.map(x=>x.rate)],['Mean Score',...stat.map(x=>x.mean)]].map(a=>tr(a)).join('')}</table>
    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:start">${[['CLASS STATISTICS',tbl(['Item','Value'],[['No. of Total Students',rows.length],['No. of Pass Students',pass],['No. of Fail Students',rows.filter(r=>r.result==='Fail').length],['No. of Absent Students',absent],['No. of Appeared Students',app],['Result (%)',app?(pass/app*100).toFixed(2):'-']])],
     ['EXAM RULES',tbl(['Rule'],[[`Passing marks: ${e.pass}% of each subject`],[`${e.allow+1} or more failed subjects = Grade F`],[`Overall below ${e.pass}% also fails`],['F graded students get no position'],['Only PASS students get a position; equal marks share it']])],
-    ['GRADING RULE',tbl(['Grade','From'],[['A+','80%'],['A','70%'],['B','60%'],['C','50%'],['D','40%'],['F','0 to 39 %']])],
+    ['GRADING RULE',tbl(['Grade','From'],[...['A+','A','B','C','D'].map((x,i)=>[x,(e.grades||LIMITS)[i]+'%']),['F','Below '+(e.grades||LIMITS)[4]+'%']])],
     ['GRADE-WISE EVALUATION',tbl(['Grade','Students'],[...['A+','A','B','C','D','F'].map(g=>[g,rows.filter(r=>r.grade===g).length]),['Total',rows.length]])]].map(([t,h])=>`<div style="flex:1"><h4>${t}</h4>${h}</div>`).join('')}</div>
    <h4>POSITION HOLDERS</h4>${tbl(['Position','Group','Student Name','Father Name','Obt. Marks','Total Marks','%age','Grade'],top.map(r=>[r.pos,r.gn||'—',r.s.name,r.s.father,r.got,r.max,r.pc.toFixed(2),r.grade]))}${sign('Prepared by','Checked by','Principal')}</div></div>`,true);paint()});
   on('#cd',async()=>{const{rows,missing}=await results(e);if(missing&&!await ask(`${missing} marks are missing. Continue?`))return;
@@ -238,9 +239,9 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  function reports(){
   const res=m.querySelector('#res'),keys=[...new Set(all.map(e=>e.name+' | '+e.session))];
   if(!keys.length)return say('Create an exam first');
-  const KINDS={cls:'Class-wise summary',sub:'Subject-wise summary',tch:'Teacher evaluation',grd:'Grade distribution',top:'Position holders',fail:'Failed students',abs:'Absent students',cmp:'Exam comparison (pass %)'};
+  const KINDS={sum:'Overall summary',grp:'Group-wise summary',cls:'Class-wise summary',sub:'Subject-wise summary',tch:'Teacher evaluation',grd:'Grade distribution',top:'Position holders',fail:'Failed students',abs:'Absent students',cmp:'Exam comparison (pass %)'};
   res.innerHTML=`<div class="noprint"><h3>Generate reports</h3><select id="rx">${keys.map(k=>`<option>${esc(k)}</option>`).join('')}</select> <select id="rk">${Object.entries(KINDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select> <select id="rc"><option value="">All classes</option>${[...new Set(all.map(e=>e.cls))].map(c=>`<option>${esc(c)}</option>`).join('')}</select>
-   <p><button class="go" id="go">Show report</button> <button id="pr">Print / PDF</button> <button id="x1">Export Excel</button> <button id="xa">All reports in one Excel</button> <button id="sh">Share on WhatsApp</button></p></div><div id="rp"></div>`;
+   <p><button class="go" id="go">Show report</button> <button id="ga">Show all together</button> <button id="pr">Print / PDF</button> <button id="x1">Export Excel</button> <button id="xa">All reports in one Excel</button> <button id="sh">Share on WhatsApp</button></p></div><div id="rp"></div>`;
   const $=s=>res.querySelector(s),memo={};
   const load=e=>memo[e.id]??=results(e);
   const pct=(a,b)=>b?(a/b*100).toFixed(1):'-',avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'-';
@@ -252,20 +253,24 @@ export async function exams(m,{db,S,me,esc,say,fail}){
    const papers=data.flatMap(d=>d.e.papers.map((p,i)=>({c:d.c,s:p.s,t:p.teacher||'Not named',list:d.rows.filter(r=>!r.subs[i].off).map(r=>({...r.subs[i],pass:d.e.pass}))})));
    const group=k=>Object.entries(papers.reduce((o,p)=>{(o[p[k]]??=[]).push(...p.list);return o},{}));
    const n=(rows,r)=>rows.filter(x=>x.result===r).length;
+   const stats=rows=>{const done=rows.filter(r=>r.result!=='Incomplete');return[rows.length,n(rows,'Pass'),n(rows,'Fail'),n(rows,'Incomplete'),pct(n(rows,'Pass'),done.length),avg(done.map(r=>r.pc)),done.length?Math.max(...done.map(r=>r.pc)).toFixed(1):'-']},SH=['Students','Pass','Fail','Incomplete','Pass %','Average %','Highest %'];
+   if(kind==='sum')return[['Exam',...SH],[[key,...stats(data.flatMap(d=>d.rows))]]];
+   if(kind==='grp')return[['Class','Group',...SH],data.flatMap(d=>[...new Set(d.rows.map(r=>r.gn))].filter(Boolean).map(g=>[d.c,g,...stats(d.rows.filter(r=>r.gn===g))]))];
    if(kind==='cls')return[['Class','Incharge','Students','Pass','Fail','Incomplete','Pass %','Average %','Highest %'],data.map(({e,c,rows})=>{const done=rows.filter(r=>r.result!=='Incomplete');return[c,e.incharge,rows.length,n(rows,'Pass'),n(rows,'Fail'),n(rows,'Incomplete'),pct(n(rows,'Pass'),done.length),avg(done.map(r=>r.pc)),done.length?Math.max(...done.map(r=>r.pc)).toFixed(1):'-']})];
    if(kind==='sub')return[['Subject',...TH],group('s').map(([k,l])=>[k,...tally(l)])];
    if(kind==='tch')return[['Teacher','Subject','Class',...TH],[...papers].sort((a,b)=>a.t.localeCompare(b.t)).map(p=>[p.t,p.s,p.c,...tally(p.list)]).concat(group('t').map(([k,l])=>[k,'OVERALL','All',...tally(l)]))];
    if(kind==='grd'){const G=['A+','A','B','C','D','F'];return[['Class',...G,'Total'],data.map(d=>[d.c,...G.map(g=>d.rows.filter(r=>r.grade===g).length),d.rows.length])]}
-   if(kind==='top')return[['Class','Position','Roll','Student Name','Father Name','Marks','%','Grade'],data.flatMap(d=>d.rows.filter(r=>['1st','2nd','3rd'].includes(r.pos)).sort((a,b)=>b.got-a.got).map(r=>[d.c,r.pos,r.s.roll,r.s.name,r.s.father,r.got+'/'+r.max,r.pc.toFixed(2),r.grade]))];
+   if(kind==='top')return[['Class','Group','Position','Roll','Student Name','Father Name','Marks','%','Grade'],data.flatMap(d=>d.rows.filter(r=>['1st','2nd','3rd'].includes(r.pos)).sort((a,b)=>b.got-a.got).map(r=>[d.c,r.gn||'—',r.pos,r.s.roll,r.s.name,r.s.father,r.got+'/'+r.max,r.pc.toFixed(2),r.grade]))];
    if(kind==='fail')return[['Class','Roll','Student Name','Father Name','%','Failed subjects'],data.flatMap(d=>d.rows.filter(r=>r.result==='Fail').map(r=>[d.c,r.s.roll,r.s.name,r.s.father,r.pc.toFixed(2),r.subs.filter(x=>x.pc<d.e.pass).map(x=>x.s).join(', ')||'Overall marks']))];
    if(kind==='abs')return[['Class','Roll','Student Name','Father Name','Absent in'],data.flatMap(d=>d.rows.filter(r=>r.subs.some(x=>x.v==='A')).map(r=>[d.c,r.s.roll,r.s.name,r.s.father,r.subs.filter(x=>x.v==='A').map(x=>x.s).join(', ')]))];
    const names=[...new Set(data.map(d=>d.e.name))];
    return[['Class',...names],[...new Set(data.map(d=>d.c))].map(c=>[c,...names.map(x=>{const d=data.find(y=>y.c===c&&y.e.name===x);return d?pct(n(d.rows,'Pass'),n(d.rows,'Pass')+n(d.rows,'Fail')):'-'})])];
   }
   const run=f=>()=>f().catch(fail);
-  const draw=async()=>{const k=$('#rk').value,[h,rows]=await build(k);$('#rp').innerHTML=`<div class="rep" style="background:#fff;color:#000">${head(KINDS[k],$('#rx').value)}<table class="grid-t" style="width:100%;border-collapse:collapse;font-size:12px"><tr>${h.map(x=>`<th style="border:1px solid #555">${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td style="border:1px solid #555;padding:2px 4px">${esc(x)}</td>`).join('')}</tr>`).join('')}</table>${sign('Prepared by','Checked by','Principal')}</div>`;chart($('#rp table'))};
+  const draw=async all=>{const parts=[];for(const k of all===true?Object.keys(KINDS):[$('#rk').value]){const [h,rows]=await build(k);parts.push(`<h3 style="text-align:center">${KINDS[k]}</h3><table class="grid-t" style="width:100%;border-collapse:collapse;font-size:12px"><tr>${h.map(x=>`<th style="border:1px solid #555">${esc(x)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td style="border:1px solid #555;padding:2px 4px">${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`)}
+   $('#rp').innerHTML=`<div class="rep" style="background:#fff;color:#000">${head(all===true?'Result reports':KINDS[$('#rk').value],$('#rx').value)}${parts.join('')}${sign('Prepared by','Checked by','Principal')}</div>`;if(all!==true)chart($('#rp table'))};
   const book=async kinds=>{const wb=XLSX.utils.book_new();for(const k of kinds){const[h,rows]=await build(k);XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([h,...rows]),KINDS[k].replace(/[^\w ]/g,'').slice(0,31))}XLSX.writeFile(wb,'exam-report.xlsx')};
-  $('#go').onclick=run(draw);$('#pr').onclick=()=>$('.rep')?print():say('Click Show report first');
+  $('#go').onclick=run(()=>draw());$('#ga').onclick=run(()=>draw(true));$('#pr').onclick=()=>$('.rep')?print():say('Click Show report first');
   $('#x1').onclick=run(()=>book([$('#rk').value]));$('#xa').onclick=run(()=>book(Object.keys(KINDS)));
   $('#sh').onclick=e=>$('.rep')?share(e.target,$('.rep'),'Exam report',null,true):say('Click Show report first');
  }
