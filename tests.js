@@ -26,7 +26,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
   const $=s=>m.querySelector(s),inMonth=()=>all.filter(t=>t.date.startsWith($('#mon').value)&&(!$('#tr').value||t.term===$('#tr').value)).sort((a,b)=>b.date.localeCompare(a.date));
   $('#tc').onchange=()=>$('#tj').innerHTML='<option value="">Select subject</option>'+slots.filter(k=>k.startsWith($('#tc').value+'|')).map(k=>`<option>${esc(k.split('|')[2])}</option>`).join('');
   $('#new').onclick=()=>$('#tc').value&&$('#tj').value?entry($('#tc').value+'|'+$('#tj').value).catch(fail):say('Select a class and subject');
-  $('#cs').onclick=()=>{const [cls,sec]=$('#tc').value.split('|'),subject=$('#tj').value;if(!cls||!subject)return say('Select a class and subject');
+  $('#cs').onclick=()=>{const [cls,sec]=$('#tc').value.split('|'),subject=$('#tj').value;if(!cls)return say('Select a class');
    import('./testsummary.js').then(x=>x.classSummary($('#res'),{db,cls,sec,subject,tests:all,esc,say,fail})).catch(fail)};
   const listing=()=>{const l=inMonth();$('#res').innerHTML=`<p>${l.length} tests</p>`+l.map(t=>`<p><button data-t="${esc(t.id)}">${esc(t.date)} · ${esc(label([t.cls,t.sec,t.subject].join('|')))} · ${esc(t.type)}</button></p>`).join('');
    m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>sheet(all.find(t=>t.id===b.dataset.t)))};
