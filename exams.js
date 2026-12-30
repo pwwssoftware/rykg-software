@@ -193,11 +193,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   if(G?.on.includes(e.cls)){const map=(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+e.cls+'_'+e.sec)))).data()?.map||{};
    const sid=snapIds[e.cls+'|'+e.sec];
    for(let i=list.length-1;i>=0;i--){const g=G.list.find(x=>x.id===map[sid.get(list[i])]?.g);if(g&&![...g.comp,...g.el].includes(subject))list.splice(i,1)}}
-  b.innerHTML=`<form><h3>${esc(`${subject} – ${cl(e.cls,e.sec)} (total ${p.total})`)}</h3><p>Enter marks or A for absent. Blank means not entered.</p><table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" inputmode="decimal" value="${esc(old[s.adm]??'')}"></td></tr>`).join('')}</table><button class="go">Save marks</button></form>`;
-  b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const marks={};
-   for(const x of b.querySelectorAll('[data-i]')){const s=list[x.dataset.i],v=x.value.trim().toUpperCase();if(v==='')continue;
-    if(v!=='A'&&!(+v>=0&&+v<=p.total))return say(`Roll ${s.roll}: enter 0 to ${p.total}, or A`);marks[s.adm]=v==='A'?'A':+v}
-   try{await setDoc(doc(db,'examMarks',id),{examId:e.id,cls:e.cls,sec:e.sec,subject,marks});say('Marks saved')}catch(x){fail(x)}};
+  (await import('./marksentry.js')).marksEntry(b,{db,e,subject,p,id,list,old,me,esc,say,fail});
  }
 
  function create(){
