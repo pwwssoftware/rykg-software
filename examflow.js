@@ -2,6 +2,18 @@
 import {doc,getDocs,collection,query,where,writeBatch} from "./db.js";
 const STEPS=['Exam rules','Classes','Subjects','Date sheet','Marks','Results'];
 const key=e=>e.name+' | '+e.session;
+const COLORS=['#1d4ed8','#7c3aed','#0f766e','#b45309','#be185d','#15803d'];
+const ICONS=['⚙️','🏫','📚','🗓️','✏️','🏆'];
+const CSS=`.xf-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 0}
+.xf-tabs button{border:2px solid var(--k);background:#fff;color:var(--k);font-weight:700;border-radius:10px;padding:10px 6px}
+.xf-tabs button.on{background:var(--k);color:#fff;box-shadow:0 4px 10px #0003}
+.xf-title{background:var(--k);color:#fff;border-radius:10px;padding:10px 14px;font-size:17px;font-weight:700}
+.xf-panel{border-top:6px solid var(--k)}
+.xf-sel{border:2px solid var(--k);border-radius:8px;padding:8px;min-width:220px;font-weight:600}
+.xf-sub{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0;border-bottom:3px solid var(--k)}
+.xf-sub button{border:1px solid var(--k);border-bottom:0;border-radius:8px 8px 0 0;background:#fff;color:var(--k)}
+.xf-sub button.on{background:var(--k);color:#fff}
+.xf-card{border:1px solid #ddd;border-left:6px solid var(--k);border-radius:8px;padding:8px 12px;margin:10px 0}`;
 
 export function flow(m,c){
  const {db,S,all,esc,say,fail}=c;
@@ -41,13 +53,16 @@ export function flow(m,c){
   const l=of(k).filter(e=>!e.hidden);
   if(!l.length)step=1;
   try{localStorage.setItem('xs_'+k,step)}catch{}
-  m.innerHTML=`<div class="box noprint"><p><button data-home>← All exams</button> <b>${esc(k)}</b></p><p style="display:flex;flex-wrap:wrap;gap:6px">${STEPS.map((t,i)=>`<button data-step="${i}" class="${i===step?'go':''}">${i+1}. ${t}</button>`).join('')}</p></div><div class="box noprint" id="body"></div><div class="box noprint" id="act"></div><div class="box" id="res"></div><p class="noprint">${step?'<button data-go="-1">← Back</button> ':''}${step<5?'<button class="go" data-go="1">Next →</button>':''}</p>`;
+  m.innerHTML=`<style>${CSS}</style><div style="--k:${COLORS[step]}"><div class="box noprint"><p><button data-home>← All exams</button> <b>${esc(k)}</b></p><div class="xf-tabs">${STEPS.map((t,i)=>`<button data-step="${i}" style="--k:${COLORS[i]}" class="${i===step?'on':''}">${ICONS[i]}<br>${i+1}. ${t}</button>`).join('')}</div></div><div class="box noprint xf-panel"><div class="xf-title">${ICONS[step]} ${STEPS[step]}</div><div id="body"></div></div><div class="box noprint xf-panel" id="act"></div><div class="box" id="res"></div><p class="noprint">${step?'<button data-go="-1">← Back</button> ':''}${step<5?'<button class="go" data-go="1">Next →</button>':''}</p></div>`;
   $('[data-home]').onclick=list;
   m.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>open(k,+b.dataset.step));
   m.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>open(k,step+ +b.dataset.go));
   const body=$('#body'),act=$('#act');act.hidden=true;
-  const pick=(label,fn)=>{body.insertAdjacentHTML('beforeend',`<p>${label}</p><p>${l.map((e,i)=>`<button data-c="${i}">${esc(name(e))}${e.locked?' 🔒':''}</button>`).join(' ')}</p>`);
-   body.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{body.querySelectorAll('[data-c]').forEach(x=>x.classList.toggle('go',x===b));fn(l[b.dataset.c])})};
+  const pick=(label,fn,box=body)=>{box.insertAdjacentHTML('beforeend',`<p>${label}</p><select class="xf-sel" data-c><option value="">Choose a class ▾</option>${l.map((e,i)=>`<option value="${i}">${esc(name(e))}${e.locked?' 🔒':''}</option>`).join('')}</select>`);
+   box.querySelector('[data-c]').onchange=ev=>{const e=l[ev.target.value];if(e)fn(e)}};
+  const subtabs=(names,fns)=>{body.innerHTML=`<div class="xf-sub">${names.map((t,i)=>`<button data-t="${i}">${t}</button>`).join('')}</div><div data-pane></div>`;
+   const go=i=>{body.querySelectorAll('[data-t]').forEach((x,j)=>x.classList.toggle('on',i===j));m.querySelectorAll('details.box').forEach(x=>x.remove());act.hidden=true;act.innerHTML='';$('#res').innerHTML='';const p=body.querySelector('[data-pane]');p.innerHTML='';fns[i](p)};
+   body.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>go(+b.dataset.t));go(0)};
   const settings=part=>import('./examsetup.js').then(x=>x.setupBox($('#res'),{db,all:l,esc,say,fail,part,done:async()=>{const d=await getDocs(collection(db,'exams'));all.splice(0,all.length,...d.docs.map(x=>({id:x.id,...x.data()})));open(k,step)}})).catch(fail);
   const show=(e,keep)=>{act.hidden=false;$('#res').innerHTML='';c.actions(e,keep)};
 
@@ -66,25 +81,23 @@ export function flow(m,c){
    body.querySelector('[data-grp]').onclick=()=>import('./groups.js').then(x=>x.groups($('#res'),{db,S,esc,say,fail})).catch(fail);
    pick('Choose a class to set its subjects, teachers and class incharge.',e=>c.edit(e).catch(fail));
   }
-  if(step===3){
-   pick('Print for one class: date sheet, roll number slips, attendance sheet, award list.',e=>show(e,['aw','at','ds','sl']));
-   settings('sheet');
-  }
+  if(step===3)subtabs(['Set dates and total marks','Print papers'],[
+   ()=>settings('sheet'),
+   p=>pick('Date sheet, roll number slips, attendance sheet and award list.',e=>show(e,['aw','at','ds','sl']),p)]);
   if(step===4)marks(k,l,body).catch(fail);
-  if(step===5){
-   body.innerHTML='<p><button data-rep>Reports</button> <button data-sum>School summary</button></p>';
-   body.querySelector('[data-rep]').onclick=()=>{act.hidden=true;c.reports()};
-   body.querySelector('[data-sum]').onclick=()=>{act.hidden=true;c.summary(k).catch(fail)};
-   pick('Choose a class for its result.',e=>show(e,['st','cd','pm','lk']));
-  }
+  if(step===5)subtabs(['Class result','Reports','School summary'],[
+   p=>pick('Result statement, result cards, promotion and lock.',e=>show(e,['st','cd','pm','lk']),p),
+   ()=>c.reports(),
+   ()=>c.summary(k).catch(fail)]);
  }
 
  async function marks(k,l,body){
   body.textContent='Loading…';
   const got=await Promise.all(l.map(e=>getDocs(query(collection(db,'examMarks'),where('examId','==',e.id)))));
   if(!body.isConnected)return;
-  body.innerHTML='<p>✓ = marks saved (number of students). Press a subject to enter or change marks.</p>'+l.map((e,i)=>{const n={};got[i].forEach(d=>n[d.data().subject]=Object.values(d.data().marks||{}).filter(v=>v!=='').length);
-   return`<p><b>${esc(name(e))}</b>${e.locked?' 🔒':''}<br>${e.papers.map((p,j)=>`<button data-e="${i}" data-p="${j}" class="${n[p.s]?'go':''}">${n[p.s]?'✓ ':''}${esc(p.s)}${n[p.s]?` (${n[p.s]})`:''}</button>`).join(' ')}</p>`}).join('');
+  body.innerHTML=`<p>✓ = marks saved (number of students). Press a subject to enter or change marks.</p><select class="xf-sel" data-f><option value="">All classes ▾</option>${l.map((e,i)=>`<option value="${i}">${esc(name(e))}</option>`).join('')}</select>`+l.map((e,i)=>{const n={};got[i].forEach(d=>n[d.data().subject]=Object.values(d.data().marks||{}).filter(v=>v!=='').length);
+   return`<div class="xf-card" data-card="${i}"><b>${esc(name(e))}</b>${e.locked?' 🔒':''}<br>${e.papers.map((p,j)=>`<button data-e="${i}" data-p="${j}" class="${n[p.s]?'go':''}">${n[p.s]?'✓ ':''}${esc(p.s)}${n[p.s]?` (${n[p.s]})`:''}</button>`).join(' ')}</div>`}).join('');
+  body.querySelector('[data-f]').onchange=ev=>body.querySelectorAll('[data-card]').forEach(x=>x.hidden=!!ev.target.value&&x.dataset.card!==ev.target.value);
   body.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const e=l[b.dataset.e];c.entry(e,e.papers[b.dataset.p].s).then(()=>$('#res').scrollIntoView()).catch(fail)});
  }
  list();
