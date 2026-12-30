@@ -21,11 +21,13 @@ export async function tests(m,{db,S,me,esc,say,fail}){
 
  function home(){
   const month=new Date().toLocaleDateString('en-CA').slice(0,7);
-  m.innerHTML=`<div class="box noprint"><label>Class <select id="tc"><option value="">Select class</option>${[...new Set(slots.map(k=>k.split('|').slice(0,2).join('|')))].map(k=>`<option value="${esc(k)}">${esc(cl(...k.split('|')))}</option>`).join('')}</select></label> <label>Subject <select id="tj"><option value="">Select subject</option></select></label> <button class="go" id="new">Enter marks</button></div>
+  m.innerHTML=`<div class="box noprint"><label>Class <select id="tc"><option value="">Select class</option>${[...new Set(slots.map(k=>k.split('|').slice(0,2).join('|')))].map(k=>`<option value="${esc(k)}">${esc(cl(...k.split('|')))}</option>`).join('')}</select></label> <label>Subject <select id="tj"><option value="">Select subject</option></select></label> <button class="go" id="new">Enter marks</button> <button id="cs">Class test summary</button></div>
   <div class="box noprint"><label>Month <input type="month" id="mon" value="${month}"></label> <label>Term <select id="tr"><option value="">All terms</option>${TERMS.map(x=>`<option>${x}</option>`).join('')}</select></label> <label>Summary by <select id="by"><option value="subject">Subject</option><option value="class">Class</option><option value="byName">Teacher</option></select></label> <button id="list">Tests</button> <button id="sum">Summary</button> <button id="weak">Weak students</button> <button id="prog">Student progress</button></div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s),inMonth=()=>all.filter(t=>t.date.startsWith($('#mon').value)&&(!$('#tr').value||t.term===$('#tr').value)).sort((a,b)=>b.date.localeCompare(a.date));
   $('#tc').onchange=()=>$('#tj').innerHTML='<option value="">Select subject</option>'+slots.filter(k=>k.startsWith($('#tc').value+'|')).map(k=>`<option>${esc(k.split('|')[2])}</option>`).join('');
   $('#new').onclick=()=>$('#tc').value&&$('#tj').value?entry($('#tc').value+'|'+$('#tj').value).catch(fail):say('Select a class and subject');
+  $('#cs').onclick=()=>{const [cls,sec]=$('#tc').value.split('|'),subject=$('#tj').value;if(!cls||!subject)return say('Select a class and subject');
+   import('./testsummary.js').then(x=>x.classSummary($('#res'),{db,cls,sec,subject,tests:all,esc,say,fail})).catch(fail)};
   const listing=()=>{const l=inMonth();$('#res').innerHTML=`<p>${l.length} tests</p>`+l.map(t=>`<p><button data-t="${esc(t.id)}">${esc(t.date)} · ${esc(label([t.cls,t.sec,t.subject].join('|')))} · ${esc(t.type)}</button></p>`).join('');
    m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>sheet(all.find(t=>t.id===b.dataset.t)))};
   $('#list').onclick=listing;
