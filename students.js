@@ -150,7 +150,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
   const good=[],bad=[],seen=new Set();
   data.forEach((row,i)=>{
    const r={};
-   for(const[h,v]of Object.entries(row)){const f=F.find(f=>norm(f[1])===norm(h))||(/b[\s._-]*form/i.test(h)&&F.find(f=>f[0]==='bform'));if(!f||(f[0]==='bform'&&String(v).trim()===''))continue;
+   for(const[h,v]of Object.entries(row)){const f=F.find(f=>norm(f[1])===norm(h));if(!f)continue;
     let x=v;if(typeof v==='number'&&['doa','dob'].includes(f[0]))x=XLSX.SSF.format('dd-mm-yyyy',v);
     if(f[0]==='phone'&&/^3\d{9}$/.test(String(v)))x='0'+v;r[f[0]]=x}
    const c=check(r);

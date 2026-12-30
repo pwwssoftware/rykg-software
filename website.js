@@ -49,8 +49,6 @@ async function thumb(data){if(!String(data||'').startsWith('data:image/'))return
 // results are filed under a fingerprint of the B-Form number, so the number itself is never put on the website
 const digits=v=>String(v||'').replace(/\D/g,'');
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-// B-Form number if it has 13 digits, otherwise the father's (worker's) CNIC
-const keyNo=s=>digits(s.bform).length===13?s.bform:s.cnic;
 const plain=v=>String(v||'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 const ROMAN={i:1,ii:2,iii:3,iv:4,v:5,vi:6,vii:7,viii:8,ix:9,x:10,xi:11,xii:12};
 const klass=v=>String(v||'').toLowerCase().replace(/class|[\s.]/g,'').split('-').map(p=>ROMAN[p]||p).join('');
@@ -60,7 +58,7 @@ export function addBforms(rows,students){
  for(const r of rows){let hit=all.filter(s=>plain(s.name)===plain(r.name)&&plain(s.father)===plain(r.father));
   if(hit.length>1)hit=hit.filter(s=>[s.cls,s.cls+s.sec].some(c=>klass(c)===klass(r.cls)));
   if(hit.length>1)hit=hit.filter(s=>+s.roll===+r.roll);
-  r.bform=hit.length===1?keyNo(hit[0]):''}
+  r.bform=hit.length===1?hit[0].bform:''}
 }
 const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
 async function photo(f){const img=await createImageBitmap(f);let max=1600,q=.82,out;
@@ -85,7 +83,7 @@ export async function website(m,{db,S,esc,say,fail}){
   +part('p2','Main photo and principal’s photo',[['heroPhoto','Home page photo (school building or activity)'],['principalPhoto','Principal’s photograph']].map(([k,l])=>`<p><label>${l}<br><input type="file" accept="image/*" data-one="${k}"></label> ${W[k]?`<button data-rm="${k}">Remove current photo</button>`:''}</p>`).join(''))
   +part('p3','News and notices',`<form id="nf" class="fgrid"><label>Date<input type="date" name="date" value="${today()}" required></label><label>Type<select name="cat">${opts(CATS)}</select></label><label>Title<input name="title" required maxlength="120"></label><label>Details<textarea name="text" rows="3"></textarea></label><label>PDF file (optional, up to 700 KB)<input type="file" name="pdf" accept="application/pdf"></label><button class="go">Publish notice</button></form>${W.notices.map((n,i)=>`<p><b>${esc(dmy(n.date))} – ${esc(n.title)}</b>${n.pdf?' (PDF)':''} <button data-nd="${i}">Remove</button></p>`).join('')}`)
   +part('p4','Gallery',`<form id="gf" class="fgrid"><label>Album<select name="cat">${opts(ALBUMS)}</select></label><label>Caption<input name="caption" maxlength="120"></label><label>Photos<input type="file" name="files" accept="image/*" multiple required></label><button class="go">Upload</button></form>${W.gallery.map((g,i)=>`<p>${esc(g.cat)} – ${esc(g.caption||'(no caption)')} <button data-gd="${i}">Remove</button></p>`).join('')}`)
-  +part('p5','Results on the website',`<p>Only publish after checking marks. A result opens with the student’s B-Form number, or the father’s CNIC if there is no B-Form. Anyone who knows that number can see it. Students with missing marks or neither number in the Students tab are left out.</p><p><label><input type="checkbox" id="wp"> Show student photos on result cards</label><br><small>Anyone who knows the B-Form number will see the photo. Take parents’ permission first.</small></p><p><select id="ex"><option value="">Loading exams…</option></select> <button class="go" id="pub">Publish</button></p><p><label><b>Or import from the separate exam app</b><br>In that app: Share &amp; backup → Save full backup. Then choose the file here.<br><input type="file" id="exf" accept=".json,application/json"></label></p>${W.results.map((r,i)=>`<p><b>${esc(r.exam+' – '+r.session)}</b> (${r.count??r.ids.length} students) <button data-un="${i}">Unpublish</button></p>`).join('')}`)
+  +part('p5','Results on the website',`<p>Only publish after checking marks. A result opens with the student’s B-Form number. Anyone who knows that number can see it. Students with missing marks or no B-Form number in the Students tab are left out.</p><p><label><input type="checkbox" id="wp"> Show student photos on result cards</label><br><small>Anyone who knows the B-Form number will see the photo. Take parents’ permission first.</small></p><p><select id="ex"><option value="">Loading exams…</option></select> <button class="go" id="pub">Publish</button></p><p><label><b>Or import from the separate exam app</b><br>In that app: Share &amp; backup → Save full backup. Then choose the file here.<br><input type="file" id="exf" accept=".json,application/json"></label></p>${W.results.map((r,i)=>`<p><b>${esc(r.exam+' – '+r.session)}</b> (${r.count??r.ids.length} students) <button data-un="${i}">Unpublish</button></p>`).join('')}`)
   +part('p6','Messages and admission inquiries','<button id="iq">Show messages</button><div id="inq"></div>');
   const $=s=>m.querySelector(s);
   $('#tf').onsubmit=e=>{e.preventDefault();const f=e.target;run(f.querySelector('button'),async()=>{W.published=f.published.checked;[...LINE,...TEXT.flatMap(x=>x[1])].forEach(([k])=>W[k]=f.elements[k].value.trim());await put()})};
@@ -116,7 +114,7 @@ export async function website(m,{db,S,esc,say,fail}){
      const rows=[];
      list.forEach(s=>{let got=0,max=0,failed=0,missing=false;const subs=e.papers.map(p=>{const v=marks[p.s]?.[s.adm];if(v===undefined||v==='')missing=true;const n=v==='A'?0:+v||0;got+=n;max+=p.total;if(n/p.total*100<e.pass)failed++;return{s:p.s,total:p.total,v:v??'',...mark(v,p.total,p.total*e.pass/100,grade,'F')}});
       if(missing||!max||!String(s.roll||'').trim())return;const pc=got/max*100,pass=failed<=e.allow&&pc>=e.pass;
-      rows.push({adm:s.adm,bform:keyNo(s),count:list.length,teacher:e.incharge||'',name:s.name,father:s.father||'',cls:label,roll:String(s.roll).trim(),subs,got,max,pc:pc.toFixed(2),result:pass?'Pass':'Fail',grade:pass?grade(pc):'F',pos:'-'})});
+      rows.push({adm:s.adm,bform:s.bform,count:list.length,teacher:e.incharge||'',name:s.name,father:s.father||'',cls:label,roll:String(s.roll).trim(),subs,got,max,pc:pc.toFixed(2),result:pass?'Pass':'Fail',grade:pass?grade(pc):'F',pos:'-'})});
      const top=[...new Set(rows.filter(r=>r.result==='Pass').map(r=>r.got).sort((a,b)=>b-a))];
      const best=top.length&&rows.find(r=>r.result==='Pass'&&r.got===top[0]).pc;
      rows.forEach(r=>{r.top=best||'';r.remark=REMARK[r.grade]||'';if(r.result==='Pass')r.pos=ord(top.indexOf(r.got)+1);docs.push(r)});
@@ -128,20 +126,19 @@ export async function website(m,{db,S,esc,say,fail}){
  async function publish(session,exam,rows,classes,head){
   const docs=new Map(),seen=new Map(),noB=[];
   for(const r of rows){const n=digits(r.bform);if(n.length!==13){noB.push(r.name);continue}
-   const id=idOf([session,exam,await sha(n)].join('_'));seen.set(id,(seen.get(id)||0)+1);docs.set(id,[...(docs.get(id)||[]),r])}
-  const total=[...seen.values()].reduce((a,n)=>a+n,0);
-  if(!rows.length)throw new Error('Nothing to publish: no student has marks in every subject and a roll number. B-Form numbers were not checked yet.');
-  if(!docs.size)throw new Error(`Nothing to publish: ${rows.length} results found, but none has a matching 13 digit B-Form or father CNIC in the Students tab (${noB.slice(0,5).join(', ')})`);
+   const id=idOf([session,exam,await sha(n)].join('_'));seen.set(id,(seen.get(id)||0)+1);docs.set(id,r)}
+  let shared=0;seen.forEach((n,id)=>{if(n>1){shared+=n;docs.delete(id)}});
+  if(!docs.size)throw new Error('Nothing to publish: no matching student has a 13 digit B-Form number in the Students tab');
   const old=W.results.find(r=>r.exam===exam&&r.session===session);if(old)await erase(await idsOf(old));
   const headId=await upload(JSON.stringify(head)),index='idx_'+newId();
   await setDoc(doc(db,'website',index),{ids:[...docs.keys()]});
   // photos go on the website only when the admin ticks the box
   const pics=m.querySelector('#wp').checked;
-  for(const r of [...docs.values()].flat()){let p='';if(pics)try{p=await thumb(r.photo||(r.adm&&(await getDoc(doc(db,'studentPhotos',idOf(r.adm)))).data()?.data))}catch(x){console.error(x)}
+  for(const[,r]of docs){let p='';if(pics)try{p=await thumb(r.photo||(r.adm&&(await getDoc(doc(db,'studentPhotos',idOf(r.adm)))).data()?.data))}catch(x){console.error(x)}
    delete r.adm;delete r.photo;delete r.bform;if(p)r.photo=p}
-  const list=[...docs].map(([id,a])=>[id,a.length>1?{many:a}:a[0]]);for(let i=0;i<list.length;i+=40){const b=writeBatch(db);list.slice(i,i+40).forEach(([id,r])=>b.set(doc(db,'publicResults',id),r));await b.commit()}
-  W.results=[{exam,session,count:total,index,head:headId},...W.results.filter(r=>r!==old)];await put();await drop(old?.head);await drop(old?.index);
-  if(noB.length)return`Published ${total}. Left out: ${noB.length} without a matching 13 digit B-Form or father CNIC (${noB.slice(0,5).join(', ')}${noB.length>5?', …':''})`;
+  const list=[...docs];for(let i=0;i<list.length;i+=40){const b=writeBatch(db);list.slice(i,i+40).forEach(([id,r])=>b.set(doc(db,'publicResults',id),r));await b.commit()}
+  W.results=[{exam,session,count:list.length,index,head:headId},...W.results.filter(r=>r!==old)];await put();await drop(old?.head);await drop(old?.index);
+  if(noB.length||shared)return`Published ${list.length}. Left out: ${noB.length} without a matching 13 digit B-Form${noB.length?' ('+noB.slice(0,5).join(', ')+(noB.length>5?', …':'')+')':''}, ${shared} sharing a B-Form number.`;
  }
  async function importFile(input){
   const file=input.files[0];if(!file)return;input.value='';
