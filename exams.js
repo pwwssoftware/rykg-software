@@ -10,9 +10,11 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  const boss=['admin','exam'].includes(me.role),ref=collection(db,'exams');
  m.innerHTML='<div class="box load">Loading…</div>';
  const all=(await getDocs(ref)).docs.map(d=>({id:d.id,...d.data()}));
- const cache={};
- const roster=async e=>cache[e.cls+'|'+e.sec]??=(await getDocs(query(collection(db,'students'),where('cls','==',e.cls),where('sec','==',e.sec)))).docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort(byStudent);
- const mine=(e,s)=>boss||(me.teach||[]).includes(`${e.cls}|${e.sec}|${s}`);
+ const cache={},snapIds={};
+ const roster=async e=>cache[e.cls+'|'+e.sec]??=(await getDocs(query(collection(db,'students'),where('cls','==',e.cls),where('sec','==',e.sec)))).docs.map(d=>{const s=d.data();(snapIds[e.cls+'|'+e.sec]??=new Map()).set(s,d.id);return s}).filter(s=>(s.status||'Active')==='Active').sort(byStudent);
+ const mine=()=>boss||me.role==='classteacher';
+ const own=e=>boss||(me.role==='classteacher'&&e.cls===me.cls&&e.sec===me.sec);
+ const open=e=>boss||(e.openAt&&Date.now()>=e.openAt.toMillis()&&Date.now()<=e.closeAt.toMillis());
  const table=(head,rows)=>`<table class="grid-t"><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
  const head=(title,sub='')=>banner(title,sub);
  const sign=(...a)=>`<p class="sg">${a.map(x=>`<span>${x}</span>`).join('')}</p>`;
@@ -93,7 +95,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  }
 
  async function results(e){
-  const [list,snap]=await Promise.all([roster(e),getDocs(query(collection(db,'examMarks'),where('examId','==',e.id)))]);
+  const [list,snap]=await Promise.all([roster(e),getDocs(query(collection(db,'examMarks'),where('examId','==',e.id),where('cls','==',e.cls),where('sec','==',e.sec)))]);
   const marks={};snap.forEach(d=>marks[d.data().subject]=d.data().marks);
   let missing=0;
   const rows=list.map(s=>{let got=0,max=0,failed=0,incomplete=false;
@@ -108,8 +110,9 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  function home(){
   const live=all.filter(e=>!e.hidden);
   m.innerHTML=`<div class="box noprint">${boss?`<button class="go" id="new">New exam</button> <button id="rpt">Generate reports</button> <label>School summary <select id="sm"><option value="">Select exam</option>${[...new Set(live.map(e=>e.name+' | '+e.session))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`:''}
-  <label>Class exam <select id="ex"><option value="">Select</option>${live.filter(e=>e.papers.some(p=>mine(e,p.s))).map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${cl(e.cls,e.sec)}${e.locked?' (locked)':''}`)}</option>`).join('')}</select></label><div id="act"></div></div><div class="box" id="res"></div>`;
+  <label>Class exam <select id="ex"><option value="">Select</option>${live.filter(own).map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${cl(e.cls,e.sec)}${e.locked?' (locked)':''}`)}</option>`).join('')}</select></label><div id="act"></div></div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);
+  if(boss)import('./examsetup.js').then(x=>x.setupBox(m.querySelector('#res'),{db,all,esc,say,fail,done:()=>exams(m,{db,S,me,esc,say,fail}).catch(fail)})).catch(fail);
   if(boss){$('#new').onclick=create;$('#rpt').onclick=reports;$('#sm').onchange=()=>$('#sm').value&&summary($('#sm').value).catch(fail)}
   if(boss&&all.length){
    const terms=[...new Set(all.map(e=>e.name+' | '+e.session))],of=k=>all.filter(e=>e.name+' | '+e.session===k);
@@ -131,7 +134,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  }
  function actions(e){
   const a=m.querySelector('#act');
-  a.innerHTML=`<p><select id="sub">${e.papers.filter(p=>mine(e,p.s)).map(p=>`<option>${esc(p.s)}</option>`).join('')}</select> <button id="mk" class="go">Enter marks</button> <button id="aw">Award list</button></p>${boss?`<p><button id="st">Result statement</button> <button id="cd">Result cards</button> <select id="th"><option value="#0b6b4b,#0b6b4b">School format</option><option value="#12483f,#d99a22">Green &amp; gold</option><option value="#14315c,#c49a3a">Navy &amp; gold</option><option value="#6d1f33,#c9973f">Maroon &amp; gold</option><option value="#3b1c8c,#f2b632,fx1">★ Royal purple &amp; gold</option><option value="#06406e,#ffc43d,fx2">★ Ocean blue</option><option value="#a8262b,#ffb347,fx3">★ Sunset red &amp; orange</option><option value="#000,#000,bk1">B&amp;W – University classic</option><option value="#000,#000,bk2">B&amp;W – Board marksheet</option><option value="#000,#000,bk3">B&amp;W – Swiss modern</option><option value="#000,#000,bk4">B&amp;W – Header banner</option><option value="#000,#000,bk5">B&amp;W – Bold side band</option><option value="#000,#000,bk6">B&amp;W – Typewriter</option><option value="bw1">Black &amp; white – classic</option><option value="bw2">Black &amp; white – minimal</option></select> <label>Logos <select id="lg2"><option value="2">Two</option><option value="1">One</option></select></label> <label><input type="checkbox" id="lh"> Letterhead paper</label> <label>Top and bottom space (mm) <input type="number" id="mm" value="45" min="0" max="80" style="width:70px"></label> <label>Signature space from bottom (mm) <input type="number" id="sg" value="20" min="5" max="80" style="width:70px"></label> <label><input type="checkbox" id="ph"> Photo on card</label> <label>Statement order <select id="so"><option value="roll">Roll number</option><option value="pos">Position</option></select></label> ${e.name.startsWith('Annual')?'<button id="pm">Promotion sheet</button>':''} <button id="at">Attendance sheet</button> <button id="ds">Date sheet</button> <button id="sl">Roll no. slips</button> <button id="ed">Edit setup</button> <button id="lk">${e.locked?'Unlock':'Lock'} result</button></p>`:''}`;
+  a.innerHTML=`<p><select id="sub">${e.papers.filter(p=>mine(e,p.s)).map(p=>`<option>${esc(p.s)}</option>`).join('')}</select> ${open(e)?'<button id="mk" class="go">Enter marks</button>':'<span>Marks entry is closed.</span>'} <button id="aw">Award list</button></p>${boss?`<p><button id="st">Result statement</button> <button id="cd">Result cards</button> <select id="th"><option value="#0b6b4b,#0b6b4b">School format</option><option value="#12483f,#d99a22">Green &amp; gold</option><option value="#14315c,#c49a3a">Navy &amp; gold</option><option value="#6d1f33,#c9973f">Maroon &amp; gold</option><option value="#3b1c8c,#f2b632,fx1">★ Royal purple &amp; gold</option><option value="#06406e,#ffc43d,fx2">★ Ocean blue</option><option value="#a8262b,#ffb347,fx3">★ Sunset red &amp; orange</option><option value="#000,#000,bk1">B&amp;W – University classic</option><option value="#000,#000,bk2">B&amp;W – Board marksheet</option><option value="#000,#000,bk3">B&amp;W – Swiss modern</option><option value="#000,#000,bk4">B&amp;W – Header banner</option><option value="#000,#000,bk5">B&amp;W – Bold side band</option><option value="#000,#000,bk6">B&amp;W – Typewriter</option><option value="bw1">Black &amp; white – classic</option><option value="bw2">Black &amp; white – minimal</option></select> <label>Logos <select id="lg2"><option value="2">Two</option><option value="1">One</option></select></label> <label><input type="checkbox" id="lh"> Letterhead paper</label> <label>Top and bottom space (mm) <input type="number" id="mm" value="45" min="0" max="80" style="width:70px"></label> <label>Signature space from bottom (mm) <input type="number" id="sg" value="20" min="5" max="80" style="width:70px"></label> <label><input type="checkbox" id="ph"> Photo on card</label> <label>Statement order <select id="so"><option value="roll">Roll number</option><option value="pos">Position</option></select></label> ${e.name.startsWith('Annual')?'<button id="pm">Promotion sheet</button>':''} <button id="at">Attendance sheet</button> <button id="ds">Date sheet</button> <button id="sl">Roll no. slips</button> <button id="ed">Edit setup</button> <button id="lk">${e.locked?'Unlock':'Lock'} result</button></p>`:''}`;
   if(boss){const d=document.createElement('details');d.innerHTML='<summary>Print options (colour, letterhead, logos, order)</summary><div></div>';
    ['#th','#lg2','#lh','#mm','#sg','#ph','#so'].forEach(s=>{const x=a.querySelector(s);if(x)d.lastChild.append(x.closest('label')||x)});a.append(d)}
   const on=(id,f)=>{const b=a.querySelector(id);if(b)b.onclick=()=>Promise.resolve(f()).catch(fail)};
@@ -182,8 +185,14 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  async function entry(e,subject){
   if(e.locked)return say('This result is locked');
   const p=e.papers.find(x=>x.s===subject),id=e.id+'_'+encodeURIComponent(subject).replace(/\./g,'%2E');
-  const[list,snap]=await Promise.all([roster(e),getDocs(query(collection(db,'examMarks'),where('examId','==',e.id),where('cls','==',e.cls),where('sec','==',e.sec),where('subject','==',subject)))]);
+  let[list,snap]=await Promise.all([roster(e),getDocs(query(collection(db,'examMarks'),where('examId','==',e.id),where('cls','==',e.cls),where('sec','==',e.sec),where('subject','==',subject)))]);
+  list=[...list];
   const old=snap.docs[0]?.data().marks||{},b=m.querySelector('#res');
+  // group classes: only the students who take this subject (no group yet = still shown)
+  const G=(await getDoc(doc(db,'groups','setup'))).data();
+  if(G?.on.includes(e.cls)){const map=(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+e.cls+'_'+e.sec)))).data()?.map||{};
+   const sid=snapIds[e.cls+'|'+e.sec];
+   for(let i=list.length-1;i>=0;i--){const g=G.list.find(x=>x.id===map[sid.get(list[i])]?.g);if(g&&![...g.comp,...g.el].includes(subject))list.splice(i,1)}}
   b.innerHTML=`<form><h3>${esc(`${subject} – ${cl(e.cls,e.sec)} (total ${p.total})`)}</h3><p>Enter marks or A for absent. Blank means not entered.</p><table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" inputmode="decimal" value="${esc(old[s.adm]??'')}"></td></tr>`).join('')}</table><button class="go">Save marks</button></form>`;
   b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const marks={};
    for(const x of b.querySelectorAll('[data-i]')){const s=list[x.dataset.i],v=x.value.trim().toUpperCase();if(v==='')continue;
@@ -210,7 +219,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const tt=await getDoc(doc(db,'timetable','main')).then(d=>d.data(),()=>null)||(await import('./tt-core.js')).DEF;
   const names=[...new Set([...tt.teachers.map(t=>t.short),...e.papers.map(p=>p.teacher).filter(Boolean)])].sort();
   const inp=(k,v,type='text',x='')=>`<input data-k="${k}" type="${type}" value="${esc(v??'')}" ${x}>`;
-  const row=p=>`<tr><td><select data-k="s">${SUBJECTS.map(j=>`<option ${j===p.s?'selected':''}>${esc(j)}</option>`).join('')}</select></td><td>${inp('total',p.total,'number','min="1" required')}</td><td>${inp('date',p.date,!p.date||/^\d{4}-\d\d-\d\d$/.test(p.date)?'date':'text')}</td><td>${inp('time',p.time,'text','placeholder="9:00 – 12:00"')}</td><td>${inp('teacher',p.teacher,'text','list="tn" placeholder="Select or type"')}</td><td><button type="button" class="rm" aria-label="Remove">✕</button></td></tr>`;
+  const row=p=>`<tr><td><select data-k="s">${[...new Set([...SUBJECTS,p.s])].map(j=>`<option ${j===p.s?'selected':''}>${esc(j)}</option>`).join('')}</select></td><td>${inp('total',p.total,'number','min="1" required')}</td><td>${inp('date',p.date,!p.date||/^\d{4}-\d\d-\d\d$/.test(p.date)?'date':'text')}</td><td>${inp('time',p.time,'text','placeholder="9:00 – 12:00"')}</td><td>${inp('teacher',p.teacher,'text','list="tn" placeholder="Select or type"')}</td><td><button type="button" class="rm" aria-label="Remove">✕</button></td></tr>`;
   b.innerHTML=`<form><h3>Exam setup – ${esc(e.name+' – Class '+cl(e.cls,e.sec))}</h3><div class="two"><label>Class teacher <input id="in" value="${esc(e.incharge)}" list="tn"></label><label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label><label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label></div>
   <p>Date and time make the <b>Date sheet</b>. Subject teacher appears on the result statement, award list and teacher evaluation.</p><datalist id="tn">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div style="overflow-x:auto"><table class="setup"><thead><tr><th>Subject</th><th>Total marks</th><th>Paper date</th><th>Time</th><th>Subject teacher</th><th></th></tr></thead><tbody>${e.papers.map(row).join('')}</tbody></table></div>
