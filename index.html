@@ -56,7 +56,7 @@ const tests=async(...a)=>(await import('./tests.js')).tests(...a);
 const exams=async(...a)=>(await import('./exams.js')).exams(...a);
 const timetable=async(...a)=>(await import('./timetable.js')).timetable(...a);
 import {clearCache} from './db.js';
-import {toEmail,noEmail,watch,changePassword,bulkPanel} from './accounts.js';
+import {toEmail,noEmail,watch,changePassword,bulkPanel,syncPanel} from './accounts.js';
 import {fees} from './fees.js';
 const later=name=>async(...a)=>(await import(`./${name}.js`))[name](...a);
 const PAGES={bus:later('bus'),letters:later('letters'),messages:later('messages'),website:later('website')};
@@ -166,7 +166,7 @@ const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me
 
 function render(){
  dir();const admin=me.role==='admin';
- const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...(me.teach?.length?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].includes(me.role)?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
+ const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...(me.teach?.length?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].includes(me.role)?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(['admin','exam'].includes(me.role)?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
  app.classList.toggle('mini',getLS('mini')==='1');app.innerHTML=`<header><button id="mn" aria-label="Menu">${ico('menu')}</button>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1>${page==='home'?'':`<span>${esc(me.name)} (${rn(me.role)})</span>`}<button id="dm" title="Dark mode" aria-label="Dark mode">${ico('moon')}</button><button id="rf" title="Refresh" aria-label="Refresh">${ico('refresh-cw')}</button><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
@@ -192,6 +192,7 @@ function render(){
  else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='exams'&&visible().some(x=>x.id==='exams'))||page==='marks')exams(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||page==='ttview')timetable(m,{db,me,esc,say,fail}).catch(fail);
+ else if(page==='groups'&&['admin','exam'].includes(me.role))import('./groups.js').then(x=>x.groups(m,{db,S,esc,say,fail})).catch(fail);
  else if(page==='settings'&&admin){settings(m);import('./backup.js').then(x=>x.backup(m,{db,say,fail})).catch(fail)}
  else if(page==='tabman'&&admin)tabman(m);
  else m.innerHTML=`<div class="box">This section has no content yet.</div>`;
@@ -265,7 +266,7 @@ async function users(m){
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
    await setDoc(doc(db,'users',c.user.uid),{name,email,role,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
   catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
- cardify(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
+ cardify(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
  m.querySelectorAll('[data-n]').forEach(s=>s.onchange=()=>{const name=s.value.trim(),u=list.find(x=>x.id===s.dataset.n);if(!name){s.value=u.name;return}updateDoc(doc(db,'users',u.id),{name}).then(()=>{u.name=name;if(u.id===me.id)me.name=name;say('Name saved');render()}).catch(fail)});
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});

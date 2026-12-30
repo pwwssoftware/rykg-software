@@ -80,3 +80,17 @@ export function bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail}){
    const r=await create(db,config,u.emp||u.name,data);await updateDoc(doc(db,'users',id),{active:false});
    slips(out,[{...r,name:u.name,phone:phoneOf(p)}],esc);out.scrollIntoView()}catch(x){fail(x)}});
 }
+
+// bring existing logins up to date with the time table (shows the changes first)
+export function syncPanel(box,{db,S,SUBJECTS,list,esc,say,fail}){
+ const b=document.createElement('button'),out=document.createElement('div');b.textContent='Update assignments from time table';box.append(' ',b,out);
+ b.onclick=async()=>{try{const {fromTimetable}=await import('./ttlink.js'),changes=[],nice=a=>a.map(k=>k.split('|').join(' ')).join(', ');
+  for(const u of list){if(!u.emp||!['teacher','classteacher'].includes(u.role))continue;const r=await fromTimetable(db,u.emp,S,SUBJECTS);if(!r)continue;
+   const had=u.teach||[],add=r.teach.filter(k=>!had.includes(k)),gone=had.filter(k=>!r.teach.includes(k)),inc=!u.cls&&r.incharge[0];
+   if(add.length||gone.length||inc)changes.push({u,add,gone,inc,teach:r.teach})}
+  out.innerHTML=changes.length?changes.map((c,i)=>`<p><label><input type="checkbox" value="${i}" ${c.gone.length?'':'checked'}> <b>${esc(c.u.name)}</b> ${c.add.length?'Add: '+esc(nice(c.add))+'. ':''}${c.gone.length?'Remove: '+esc(nice(c.gone))+'. ':''}${c.inc?'In-charge: '+esc(nice([c.inc])):''}</label></p>`).join('')+'<button class="go">Apply ticked</button>':'<p>All logins match the time table.</p>';
+  const go=out.querySelector('.go');if(go)go.onclick=async()=>{try{for(const x of out.querySelectorAll('input:checked')){const {u,teach,inc}=changes[x.value],[cls,sec]=(inc||'').split('|');
+     await updateDoc(doc(db,'users',u.id),{teach,sections:[...new Set(teach.map(k=>k.split('|').slice(0,2).join('|')))],...(inc?{cls,sec,role:'classteacher'}:{})})}
+    say('Updated. Open Users again to see it.');out.textContent=''}catch(x){fail(x)}};
+ }catch(x){fail(x)}};
+}
