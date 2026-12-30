@@ -1,7 +1,8 @@
 // Staff-ID logins: bulk creation, slips, WhatsApp, forced password change
 import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,createUserWithEmailAndPassword,updatePassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {doc,getDoc,getDocs,setDoc,updateDoc,collection,onSnapshot,idOf} from "./db.js";
+import {doc,getDoc,getDocs,setDoc,updateDoc,collection,onSnapshot} from "./db.js";
+import {idOf} from "./common.js";
 
 const DOMAIN='@rykg.local';
 const slug=v=>String(v).toLowerCase().replace(/[^a-z0-9._-]/g,'').replace(/^\.+|\.+$/g,'');
