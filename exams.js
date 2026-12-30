@@ -113,6 +113,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  }
 
  function home(){
+  if(boss)return import('./examflow.js').then(x=>x.flow(m,{db,S,all,esc,say,fail,NAMES,addClasses,edit,entry,actions,reports,summary})).catch(fail);
   const live=all.filter(e=>!e.hidden);
   m.innerHTML=`<div class="box noprint">${boss?`<button class="go" id="new">New exam</button> <button id="rpt">Generate reports</button> <label>School summary <select id="sm"><option value="">Select exam</option>${[...new Set(live.map(e=>e.name+' | '+e.session))].map(x=>`<option>${esc(x)}</option>`).join('')}</select></label>`:''}
   <label>Class exam <select id="ex"><option value="">Select</option>${live.filter(own).map(e=>`<option value="${esc(e.id)}">${esc(`${e.name} ${e.session} – ${cl(e.cls,e.sec)}${e.locked?' (locked)':''}`)}</option>`).join('')}</select></label><div id="act"></div></div><div class="box" id="res"></div>`;
@@ -137,11 +138,27 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   $('#act').insertAdjacentHTML('beforebegin',`<div class="xcards">${[...$('#ex').options].slice(1).map(o=>{const e=all.find(x=>x.id===o.value);return`<button data-ex="${esc(e.id)}"><b>${esc('Class '+cl(e.cls,e.sec))}</b>${esc(e.name+' '+e.session)}<small>${e.locked?'🔒 Locked':'Open'} · ${e.papers.length} subjects</small></button>`}).join('')}</div>`);
   m.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{m.querySelectorAll('[data-ex]').forEach(x=>x.classList.toggle('on',x===b));$('#ex').value=b.dataset.ex;$('#ex').onchange()});
  }
- function actions(e){
+ let keep=null;
+ async function addClasses(name,session,slots){
+  const batch=writeBatch(db),made=[];
+  for(const k of slots){const[cls,sec]=k.split('|'),id=encodeURIComponent([session,name,cls,sec].join('_')).replace(/\./g,'%2E');
+   if(all.some(x=>x.id===id))continue;
+   const first=all.find(x=>x.name===name&&x.session===session),line=(S.classSubjects||'').split('\n').find(l=>l.split(':')[0].trim()===cls);
+   const subs=line?line.slice(line.indexOf(':')+1).split(',').map(x=>x.trim()).filter(Boolean):SUBJECTS.slice(0,6);
+   const d={name,session,cls,sec,incharge:'',pass:first?.pass??40,allow:board(cls)?0:2,locked:false,papers:subs.map(s=>({s,total:100,date:'',time:''}))};
+   if(first?.openAt){d.openAt=first.openAt;d.closeAt=first.closeAt}
+   if(first?.grades)d.grades=first.grades;
+   batch.set(doc(db,'exams',id),d);made.push({id,...d})}
+  if(made.length){await batch.commit();all.push(...made)}
+  return made.length;
+ }
+ function actions(e,only){
+  if(only)keep=only;
   const a=m.querySelector('#act');
   a.innerHTML=`<p><select id="sub">${e.papers.filter(p=>mine(e,p.s)).map(p=>`<option>${esc(p.s)}</option>`).join('')}</select> ${open(e)?'<button id="mk" class="go">Enter marks</button>':'<span>Marks entry is closed.</span>'} <button id="aw">Award list</button></p>${own(e)?`<p><button id="st">Result statement</button> <button id="cd">Result cards</button> <select id="th"><option value="#0b6b4b,#0b6b4b">School format</option><option value="#12483f,#d99a22">Green &amp; gold</option><option value="#14315c,#c49a3a">Navy &amp; gold</option><option value="#6d1f33,#c9973f">Maroon &amp; gold</option><option value="#3b1c8c,#f2b632,fx1">★ Royal purple &amp; gold</option><option value="#06406e,#ffc43d,fx2">★ Ocean blue</option><option value="#a8262b,#ffb347,fx3">★ Sunset red &amp; orange</option><option value="#000,#000,bk1">B&amp;W – University classic</option><option value="#000,#000,bk2">B&amp;W – Board marksheet</option><option value="#000,#000,bk3">B&amp;W – Swiss modern</option><option value="#000,#000,bk4">B&amp;W – Header banner</option><option value="#000,#000,bk5">B&amp;W – Bold side band</option><option value="#000,#000,bk6">B&amp;W – Typewriter</option><option value="bw1">Black &amp; white – classic</option><option value="bw2">Black &amp; white – minimal</option></select> <label>Logos <select id="lg2"><option value="2">Two</option><option value="1">One</option></select></label> <label><input type="checkbox" id="lh"> Letterhead paper</label> <label>Top and bottom space (mm) <input type="number" id="mm" value="45" min="0" max="80" style="width:70px"></label> <label>Signature space from bottom (mm) <input type="number" id="sg" value="20" min="5" max="80" style="width:70px"></label> <label><input type="checkbox" id="ph"> Photo on card</label> <label>Statement order <select id="so"><option value="roll">Roll number</option><option value="pos">Position</option></select></label> ${e.name.startsWith('Annual')?'<button id="pm">Promotion sheet</button>':''} <button id="at">Attendance sheet</button> <button id="ds">Date sheet</button> <button id="sl">Roll no. slips</button> <button id="ed">Edit setup</button> <button id="lk">${e.locked?'Unlock':'Lock'} result</button></p>`:''}`;
   if(boss){const d=document.createElement('details');d.innerHTML='<summary>Print options (colour, letterhead, logos, order)</summary><div></div>';
    ['#th','#lg2','#lh','#mm','#sg','#ph','#so'].forEach(s=>{const x=a.querySelector(s);if(x)d.lastChild.append(x.closest('label')||x)});a.append(d)}
+  if(keep){a.querySelectorAll('p button').forEach(b=>{if(!keep.includes(b.id))b.remove()});if(!keep.includes('aw'))a.querySelector('#sub')?.remove();if(!keep.includes('st'))a.querySelector('details')?.remove()}
   const on=(id,f)=>{const b=a.querySelector(id);if(b)b.onclick=()=>Promise.resolve(f()).catch(fail)};
   const paper=()=>e.papers.find(p=>p.s===a.querySelector('#sub').value);
   const title=`${e.name} ${e.session}`,cls=`Class ${cl(e.cls,e.sec)}`;

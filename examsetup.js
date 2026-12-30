@@ -1,12 +1,12 @@
 // Term settings for many classes at once: marks-entry dates, date sheet, totals, pass rules
 import {doc,getDoc,writeBatch,Timestamp} from "./db.js";
 
-export async function setupBox(before,{db,all,esc,say,fail,done}){
+export async function setupBox(before,{db,all,esc,say,fail,done,part}){
  const terms=[...new Set(all.filter(e=>!e.hidden).map(e=>e.name+' | '+e.session))];if(!terms.length)return;
  const D=(await getDoc(doc(db,'groups','setup'))).data()||{on:[],list:[]};
  const box=document.createElement('details');box.className='box noprint';
  box.innerHTML=`<summary>Term settings: marks entry dates, date sheet, total marks</summary><p><select data-term><option value="">Select exam</option>${terms.map(t=>`<option>${esc(t)}</option>`).join('')}</select></p><div></div>`;
- before.before(box);const out=box.querySelector('div');
+ before.before(box);const out=box.querySelector('div');box.open=true;
  const groupSubs=cls=>D.on.includes(cls)?D.list.filter(g=>g.cls===cls&&g.active).flatMap(g=>[...g.comp,...g.el]):[];
  box.querySelector('[data-term]').onchange=ev=>{
   const list=all.filter(e=>e.name+' | '+e.session===ev.target.value&&!e.locked);
@@ -34,4 +34,7 @@ export async function setupBox(before,{db,all,esc,say,fail,done}){
    await b.commit();say('Saved');done();
   }catch(x){fail(x)}};
  };
+ if(part){const sel=box.querySelector('[data-term]');sel.value=terms[0];sel.onchange({target:sel});
+  sel.parentElement.hidden=true;box.querySelector('summary').textContent=part==='rules'?'Exam rules':'Date sheet and total marks';
+  const hide=out.querySelector(part==='rules'?'table':'.fgrid');if(hide)(part==='rules'?hide.parentElement:hide).hidden=true}
 }
