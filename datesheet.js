@@ -52,7 +52,8 @@ export function importBox(out,{db,S,all,k,esc,say,fail,addClasses,done}){
      e.papers.forEach(p=>{if(marked.has(p.s)&&!papers.some(q=>q.s===p.s))lost.push(`${e.cls} ${p.s}`)});
      w.set(doc(db,'exams',e.id),{papers,sheet},{merge:true});changes.push([e,{papers,sheet}])}
     if(lost.length&&!await ask(`These subjects are not on the date sheet but have marks: ${lost.join(', ')}. Remove them from the exam? Their marks will not show in the result.`,{danger:true})){b.target.disabled=false;return}
-    await w.commit();changes.forEach(([e,d])=>Object.assign(e,d));say(`Date sheet saved for ${list.length} classes`);done();
+    await w.commit();changes.forEach(([e,d])=>Object.assign(e,d));const skipped=all.filter(e=>e.name===name&&e.session===session&&x.classes[e.cls]&&(e.locked||e.hidden));
+    await ask(`Date sheet saved. ${list.map(e=>`Class ${e.cls} ${e.sec}: ${e.papers.length} subjects`).join('; ')}.${skipped.length?` NOT changed (locked or hidden): ${skipped.map(e=>e.cls+' '+e.sec).join(', ')}.`:''}`);done();
    }catch(z){b.target.disabled=false;fail(z)}};
  }catch(z){fail(z)}};
 }
