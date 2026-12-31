@@ -7,6 +7,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const dmy=v=>String(v||'').split('-').reverse().join('.');
 const lines=v=>String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const enc=a=>encodeURIComponent(a).replace(/\./g,'%2E');
+import admissionBlock from "./admission.js";
 let W={};
 const files=new Map();
 const file=id=>{if(!files.has(id))files.set(id,getDoc(doc(db,'website',id)).then(d=>d.data()?.data||'').catch(()=>{files.delete(id);return''}));return files.get(id)};
@@ -41,7 +42,7 @@ const views={
  about:()=>sec('About our school',`<div class="pre">${esc(W.about||t('commitment'))}</div>`+cards([card('History',W.history),card('Vision',t('vision')),card('Mission',t('mission')),card('Educational objectives',t('objectives')),card('Facilities',W.facilities),card('Academic standards',W.standards),card('Our commitment to workers’ children',t('commitment'))])),
  principal:()=>principal(false)||sec('Principal’s message',none('The message will be published soon.')),
  academics:()=>sec('Academics',cards([card('Classes',W.classList||'Nursery to Class IX'),card('Subjects and programmes',W.subjects),card('Academic calendar',W.calendar),card('Examination system',W.examSystem),card('Teaching and learning activities',W.activities),card('School timings',W.timings)]),'Nursery to Class IX'),
- admissions:()=>sec('Admissions',cards([card('Admission information',W.admission||'Please contact the school office for admission details.'),card('Eligibility',W.eligibility),card('Required documents',W.documents),card('Admission procedure',W.procedure)])
+ admissions:()=>admissionBlock+sec('Admissions: KG to Class IX',cards([card('Admission information',W.admission||'Please contact the school office for admission details.'),card('Eligibility',W.eligibility),card('Required documents',W.documents),card('Admission procedure',W.procedure)])
   +(W.notices||[]).filter(n=>n.cat==='Admission').map(notice).join(''))
   +sec('Online admission inquiry',form('Send an inquiry',[['name','Parent / guardian name','text',1],['phone','Mobile number','tel',1],['child','Child’s name','text',0],['class','Class wanted','text',1],['message','Message','area',0]],'admission')),
  news:()=>sec('Notice board',`<div class="chips noprint">${['All',...new Set((W.notices||[]).map(n=>n.cat||'Notice'))].map((c,i)=>`<button data-cat="${esc(c)}" class="${i?'':'on'}">${esc(c)}</button>`).join('')}</div><div class="grid" id="list">${(W.notices||[]).map(notice).join('')||none('No notices yet.')}</div>`),
