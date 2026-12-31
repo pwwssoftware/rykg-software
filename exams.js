@@ -143,9 +143,8 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const batch=writeBatch(db),made=[];
   for(const k of slots){const[cls,sec]=k.split('|'),id=encodeURIComponent([session,name,cls,sec].join('_')).replace(/\./g,'%2E');
    if(all.some(x=>x.id===id))continue;
-   const first=all.find(x=>x.name===name&&x.session===session),line=(S.classSubjects||'').split('\n').find(l=>l.split(':')[0].trim()===cls);
-   const subs=line?line.slice(line.indexOf(':')+1).split(',').map(subName).filter(Boolean):SUBJECTS.slice(0,6);
-   const d={name,session,cls,sec,incharge:'',pass:first?.pass??40,allow:board(cls)?0:2,locked:false,papers:subs.map(s=>({s,total:100,date:'',time:''}))};
+   const first=all.find(x=>x.name===name&&x.session===session);
+   const d={name,session,cls,sec,incharge:'',pass:first?.pass??40,allow:board(cls)?0:2,locked:false,papers:[]};
    if(first?.openAt){d.openAt=first.openAt;d.closeAt=first.closeAt}
    if(first?.grades)d.grades=first.grades;
    batch.set(doc(db,'exams',id),d);made.push({id,...d})}

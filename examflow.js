@@ -1,9 +1,9 @@
 // Step-by-step exam screen for admin and exam branch
 import {doc,getDocs,collection,query,where,writeBatch} from "./db.js";
-const STEPS=['Exam rules','Classes','Subjects','Date sheet','Marks','Results'];
+const STEPS=['Exam rules','Classes','Date sheet','Subjects','Marks','Results'];
 const key=e=>e.name+' | '+e.session;
 const COLORS=['#1d4ed8','#7c3aed','#0f766e','#b45309','#be185d','#15803d'];
-const ICONS=['⚙️','🏫','📚','🗓️','✏️','🏆'];
+const ICONS=['⚙️','🏫','🗓️','📚','✏️','🏆'];
 const CSS=`.xf-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0 0}
 .xf-tabs button{border:2px solid var(--k);background:#fff;color:var(--k);font-weight:700;border-radius:10px;padding:10px 6px}
 .xf-tabs button.on{background:var(--k);color:#fff;box-shadow:0 4px 10px #0003}
@@ -76,15 +76,15 @@ export function flow(m,c){
      if(!made)return say('Tick a new class');say(made+' added');open(k,2)}catch(x){fail(x)}};
    body.querySelector('[data-rm]').onchange=ev=>{const e=have[ev.target.value];if(e)remove([e],`${k}, ${name(e)}`,()=>open(k,1))};
   }
-  if(step===2){
-   body.innerHTML='<p><button data-grp>Subject groups (Science, Arts …)</button></p>';
-   body.querySelector('[data-grp]').onclick=()=>import('./groups.js').then(x=>x.groups($('#res'),{db,S,esc,say,fail})).catch(fail);
-   pick('✏️ Choose a class to edit, add or remove its subjects, then press Save setup.',e=>c.edit(e).then(()=>$('#res').scrollIntoView()).catch(fail));
-  }
-  if(step===3)subtabs(['Import date sheet','Total marks','Print papers'],[
+  if(step===2)subtabs(['Import date sheet','Total marks','Print papers'],[
    p=>import('./datesheet.js').then(x=>x.importBox(p,{db,S,all,k,esc,say,fail,addClasses:c.addClasses,done:()=>open(k,3)})).catch(fail),
    ()=>{m.querySelector('#body').insertAdjacentHTML('beforeend','<style data-tm>details.box th:nth-child(n+3),details.box td:nth-child(n+3){display:none}</style>');settings('sheet')},
    p=>pick('Date sheet, roll number slips, attendance sheet and award list.',e=>show(e,['aw','at','ds','sl']),p)]);
+  if(step===3){
+   body.innerHTML='<p><button data-grp>Subject groups (Science, Arts …)</button></p>';
+   body.querySelector('[data-grp]').onclick=()=>import('./groups.js').then(x=>x.groups($('#res'),{db,S,esc,say,fail})).catch(fail);
+   pick('✏️ Subjects come from the imported date sheet. Choose a class only if you need to change, add or remove one, then press Save setup.',e=>c.edit(e).then(()=>$('#res').scrollIntoView()).catch(fail));
+  }
   if(step===4)marks(k,l,body).catch(fail);
   if(step===5)subtabs(['Class result','Reports','School summary'],[
    p=>pick('Result statement, result cards, promotion and lock.',e=>show(e,['st','cd','pm','lk']),p),
