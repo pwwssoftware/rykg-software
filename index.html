@@ -179,7 +179,7 @@ function render(){
  if(page==='home'){
   const office=['admin','office'].includes(me.role),now=new Date(),h=now.getHours();
   const k=(label,val,c,id='')=>`<div class="kpi" style="--c:${c}">${label}<b ${id?`id="${id}"`:''}>${val}</b></div>`;
-  m.innerHTML=`<div class="hero"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}</h2><div style="font-size:18px;font-weight:700">${esc([schoolName(),S.city??'Rahim Yar Khan'].filter(Boolean).join(', '))}</div>${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Session ${esc(S.year)}</div>
+  m.innerHTML=`<div class="hero"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}, ${esc(me.name)}</h2>${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Session ${esc(S.year)}</div>
   <div class="tiles4">${office?k('Students','…',HUE[0],'k1')+k('Staff','…',HUE[2],'k2')+k('Staff present today','…',HUE[1],'k3'):''}${k('Classes',S.classes.length,HUE[3])}</div>
   <div class="dash">${visible().map((x,n)=>`<button data-g="${esc(x.id)}" style="--c:${HUE[n%6]}">${ico(IC[x.id]||'folder')}${esc(x.e)}</button>`).join('')}</div>`;
   m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{page=b.dataset.g;render()});
