@@ -280,7 +280,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   async function build(kind){
    const key=$('#rx').value,only=$('#rc').value,pick=e=>!only||e.cls===only;
    const data=await Promise.all(all.filter(e=>pick(e)&&(kind==='cmp'?e.session===key.split(' | ')[1]:e.name+' | '+e.session===key)).map(async e=>({e,c:cl(e.cls,e.sec),rows:(await load(e)).rows})));
-   const papers=data.flatMap(d=>d.e.papers.map((p,i)=>({c:d.c,s:p.s,t:p.teacher||'Not named',list:d.rows.filter(r=>!r.subs[i].off).map(r=>({...r.subs[i],pass:d.e.pass}))})));
+   const papers=data.flatMap(d=>d.e.papers.map((p,i)=>({c:d.c,s:subName(p.s),t:p.teacher||'Not named',list:d.rows.filter(r=>!r.subs[i].off).map(r=>({...r.subs[i],pass:d.e.pass}))})));
    const group=k=>Object.entries(papers.reduce((o,p)=>{(o[p[k]]??=[]).push(...p.list);return o},{}));
    const n=(rows,r)=>rows.filter(x=>x.result===r).length;
    const stats=rows=>{const done=rows.filter(r=>r.result!=='Incomplete');return[rows.length,n(rows,'Pass'),n(rows,'Fail'),n(rows,'Incomplete'),pct(n(rows,'Pass'),done.length),avg(done.map(r=>r.pc)),done.length?Math.max(...done.map(r=>r.pc)).toFixed(1):'-']},SH=['Students','Pass','Fail','Incomplete','Pass %','Average %','Highest %'];
