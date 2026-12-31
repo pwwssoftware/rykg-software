@@ -10,7 +10,7 @@ const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 export async function exams(m,{db,S,me,esc,say,fail}){
  const boss=['admin','exam'].includes(me.role),ref=collection(db,'exams');
  m.innerHTML='<div class="box load">Loading…</div>';
- const all=(await getDocs(ref)).docs.map(d=>({id:d.id,...d.data()}));
+ const all=(await getDocs(ref)).docs.map(examData);
  const cache={},snapIds={};
  const roster=async e=>cache[e.cls+'|'+e.sec]??=(await getDocs(query(collection(db,'students'),where('cls','==',e.cls),where('sec','==',e.sec)))).docs.map(d=>{const s=d.data();(snapIds[e.cls+'|'+e.sec]??=new Map()).set(s,d.id);return s}).filter(s=>(s.status||'Active')==='Active').sort(byStudent);
  const mine=()=>boss||me.role==='classteacher';

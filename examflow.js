@@ -63,7 +63,7 @@ export function flow(m,c){
   const subtabs=(names,fns)=>{body.innerHTML=`<div class="xf-sub">${names.map((t,i)=>`<button data-t="${i}">${t}</button>`).join('')}</div><div data-pane></div>`;
    const go=i=>{body.querySelectorAll('[data-t]').forEach((x,j)=>x.classList.toggle('on',i===j));m.querySelectorAll('details.box').forEach(x=>x.remove());act.hidden=true;act.innerHTML='';$('#res').innerHTML='';const p=body.querySelector('[data-pane]');p.innerHTML='';fns[i](p)};
    body.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>go(+b.dataset.t));go(0)};
-  const settings=part=>import('./examsetup.js').then(x=>x.setupBox($('#res'),{db,all:l,esc,say,fail,part,done:async()=>{const d=await getDocs(collection(db,'exams'));all.splice(0,all.length,...d.docs.map(x=>({id:x.id,...x.data()})));open(k,step)}})).catch(fail);
+  const settings=part=>import('./examsetup.js').then(x=>x.setupBox($('#res'),{db,all:l,esc,say,fail,part,done:async()=>{const d=await getDocs(collection(db,'exams'));all.splice(0,all.length,...d.docs.map(examData));open(k,step)}})).catch(fail);
   const show=(e,keep)=>{act.hidden=false;$('#res').innerHTML='';c.actions(e,keep)};
 
   if(step===0){body.textContent='Set marks entry dates and pass rules for this exam.';settings('rules')}
