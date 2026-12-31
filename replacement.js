@@ -2,7 +2,7 @@ import {doc,getDocs,collection,setDoc} from "./db.js";
 import {NP,parseCell,keyName} from "./tt-core.js";
 
 export async function replacement({res,D,db,me,esc,say,fail}){
- const edit=['admin','timetable'].includes(me.role);
+ const edit=['admin','timetable'].some(r=>rolesOf(me).includes(r));
  res.innerHTML='<div class="load">Loading…</div>';
  const all=(await getDocs(collection(db,'replacements'))).docs.map(d=>d.data());
  const table=(h,rows)=>`<table class="grid-t" style="width:100%;border-collapse:collapse"><tr>${h.map(x=>`<th style="border:1px solid #777">${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td style="border:1px solid #777;padding:4px">${v}</td>`).join('')}</tr>`).join('')}</table>`;

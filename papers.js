@@ -3,7 +3,7 @@ import {doc,getDocs,setDoc,writeBatch,collection,query,where} from "./db.js";
 const KEYS=['pwwf','pwwf_test'];
 const MAX_KB=300; // largest paper that can be saved
 export async function papers(m,{db,me,esc,say,fail}){
- const boss=['admin','exam'].includes(me.role),ref=collection(db,'papers');
+ const boss=['admin','exam'].some(r=>rolesOf(me).includes(r)),ref=collection(db,'papers');
  // a shared phone must not show the previous user's draft
  if(localStorage.pwwf_uid!==me.id){KEYS.forEach(k=>localStorage.removeItem(k));localStorage.pwwf_uid=me.id}
  m.innerHTML=`<details class="box noprint" open data-mine><summary>💾 Save / open papers</summary><p><label>Paper name <input data-n maxlength="80" placeholder="e.g. 9 Urdu December"></label> <button class="go" data-save>Save paper</button></p><p><select data-list style="max-width:100%"></select> <button data-open>Open</button> <button data-new>New</button> <button class="go danger" data-del>Delete</button></p></details><p class="noprint"><button class="go" data-full>⛶ Full screen</button></p><iframe src="./paper-maker.html" title="Paper maker" style="width:100%;height:80vh;border:0"></iframe>`;
@@ -35,7 +35,7 @@ export async function papers(m,{db,me,esc,say,fail}){
   if(!await ask(`Delete the paper “${r.name}”?`,{danger:true}))return;
   try{const w=writeBatch(db);w.delete(doc(db,'papers',r.id));await w.commit();if(current?.id===r.id){current=null;name.value=''}await load()}catch(x){fail(x)}};
  await load();
- if(me.role==='admin')archiveBox();
+ if(rolesOf(me).includes('admin'))archiveBox();
 
  // admin: save old papers to a file, check the file, then delete them; Restore brings them back
  function archiveBox(){

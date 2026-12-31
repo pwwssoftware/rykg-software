@@ -2,7 +2,7 @@ import {doc,getDoc,setDoc} from "./db.js";
 import {NP,buildTT,toMin,fmtT,DEF} from "./tt-core.js";
 
 export async function timetable(m,{db,me,esc,say,fail}){
- const edit=['admin','timetable'].includes(me.role),ref=doc(db,'timetable','main');
+ const edit=['admin','timetable'].some(r=>rolesOf(me).includes(r)),ref=doc(db,'timetable','main');
  m.innerHTML='<div class="box load">Loading…</div>';
  const snap=await getDoc(ref),D=snap.exists()?snap.data():structuredClone(DEF);D.holidays??=[];
  const save=async()=>{try{await setDoc(ref,D);say('Saved');draw()}catch(x){fail(x)}};
@@ -48,7 +48,7 @@ export async function timetable(m,{db,me,esc,say,fail}){
   const tt=buildTT(D.classes,D.teachers);
   const teacherSheet=r=>sheet(`Teacher: ${r.t.short} – Free periods: ${r.free}`,table(['Period','Mon–Thu, Sat','Friday','Subject – Class'],times().map(t=>[t.label,t.mt,t.fr,/^\d/.test(t.label)?r.cells[t.label-1]||'Free':t.label])));
   // teachers see only their own periods
-  if(!edit&&['teacher','classteacher'].includes(me.role)){
+  if(!edit&&['teacher','classteacher'].some(r=>rolesOf(me).includes(r))){
    const mine=D.teachers.filter(t=>me.emp&&t.emp===me.emp).map(t=>t.short),own=tt.rows.filter(r=>mine.includes(r.t.short));
    m.innerHTML=`<style>.tt{width:100%;border-collapse:collapse}.tt th,.tt td{border:1px solid #555;padding:3px 5px;font-size:13px;text-align:center}.tt th{background:#e7f2ee}.ttp{background:#fff;color:#000}</style><div class="box noprint"><button id="pr">Print / PDF</button></div><div class="box" id="res">${own.map(teacherSheet).join('')||'Your time table is not linked yet. Ask the admin to link your name to your Staff record.'}</div>`;
    m.querySelector('#pr').onclick=()=>print();return;

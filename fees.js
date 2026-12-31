@@ -8,7 +8,7 @@ const wa=p=>{const n=String(p||'').split(/[\/,;&]/)[0].replace(/\D/g,'');return 
 // adds 1 to the last group of digits, keeping zeros and any text around it
 const after=v=>v.replace(/(\d+)(\D*)$/,(m,d,t)=>String(Number(d)+1).padStart(d.length,'0')+t);
 export async function fees(m,{db,S,me,esc,say,fail}){
- if(!['admin','office'].includes(me.role)){m.innerHTML='<div class="box">Only Admin and Office can open fees.</div>';return}
+ if(!['admin','office'].some(r=>rolesOf(me).includes(r))){m.innerHTML='<div class="box">Only Admin and Office can open fees.</div>';return}
  m.innerHTML='<div class="box load">Loading…</div>';
  const cfgRef=doc(db,'feeConfig','main');
  const[cfgSnap,stSnap]=await Promise.all([getDoc(cfgRef),getDocs(collection(db,'students'))]);

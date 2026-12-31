@@ -8,13 +8,13 @@ const board=c=>/^(9|10|11|12|IX|X|XI|XII)$|Year/i.test(c);
 const ord=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 
 export async function exams(m,{db,S,me,esc,say,fail}){
- const boss=['admin','exam'].includes(me.role),ref=collection(db,'exams');
+ const boss=['admin','exam'].some(r=>rolesOf(me).includes(r)),ref=collection(db,'exams');
  m.innerHTML='<div class="box load">Loading…</div>';
  const all=(await getDocs(ref)).docs.map(examData);
  const cache={},snapIds={};
  const roster=async e=>cache[e.cls+'|'+e.sec]??=(await getDocs(query(collection(db,'students'),where('cls','==',e.cls),where('sec','==',e.sec)))).docs.map(d=>{const s=d.data();(snapIds[e.cls+'|'+e.sec]??=new Map()).set(s,d.id);return s}).filter(s=>(s.status||'Active')==='Active').sort(byStudent);
- const mine=()=>boss||me.role==='classteacher';
- const own=e=>boss||(me.role==='classteacher'&&e.cls===me.cls&&e.sec===me.sec);
+ const mine=()=>boss||rolesOf(me).includes('classteacher');
+ const own=e=>boss||(rolesOf(me).includes('classteacher')&&e.cls===me.cls&&e.sec===me.sec);
  const open=e=>boss||(e.openAt&&Date.now()>=e.openAt.toMillis()&&Date.now()<=e.closeAt.toMillis());
  const table=(head,rows)=>`<table class="grid-t"><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</table>`;
  const head=(title,sub='')=>banner(title,sub);

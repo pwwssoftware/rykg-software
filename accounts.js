@@ -103,7 +103,7 @@ export function bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail}){
 export function syncPanel(box,{db,S,SUBJECTS,list,esc,say,fail}){
  const b=document.createElement('button'),out=document.createElement('div');b.textContent='Update assignments from time table';box.append(' ',b,out);
  b.onclick=async()=>{try{const {fromTimetable}=await import('./ttlink.js'),changes=[],nice=a=>a.map(k=>k.split('|').join(' ')).join(', ');
-  for(const u of list){if(!u.emp||!['teacher','classteacher'].includes(u.role))continue;const r=await fromTimetable(db,u.emp,S,SUBJECTS);if(!r)continue;
+  for(const u of list){if(!u.emp||!['teacher','classteacher'].some(r=>rolesOf(u).includes(r)))continue;const r=await fromTimetable(db,u.emp,S,SUBJECTS);if(!r)continue;
    const had=u.teach||[],add=r.teach.filter(k=>!had.includes(k)),gone=had.filter(k=>!r.teach.includes(k)),inc=!u.cls&&r.incharge[0];
    if(add.length||gone.length||inc)changes.push({u,add,gone,inc,teach:r.teach})}
   out.innerHTML=changes.length?changes.map((c,i)=>`<p><label><input type="checkbox" value="${i}" ${c.gone.length?'':'checked'}> <b>${esc(c.u.name)}</b> ${c.add.length?'Add: '+esc(nice(c.add))+'. ':''}${c.gone.length?'Remove: '+esc(nice(c.gone))+'. ':''}${c.inc?'In-charge: '+esc(nice([c.inc])):''}</label></p>`).join('')+'<button class="go">Apply ticked</button>':'<p>All logins match the time table.</p>';

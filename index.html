@@ -94,6 +94,11 @@ classes:['Pre-KG','KG','1','2','3','4','5','6','7','8','9','10','1st Year','2nd 
 tabs:[tab('students','','Students','office','classteacher'),tab('staff','','Staff','office'),tab('tests','','Tests','exam','classteacher','teacher'),tab('exams','','Exams','exam'),tab('timetable','','Timetable','timetable'),tab('fees','','Fees & transport','office'),tab('bus','','Bus service','office'),tab('letters','','Letters','office'),tab('messages','','Messages','office'),tab('website','','Website')]};
 
 window.cl=(c,s)=>(S.classes.find(x=>x.name===c)?.sections||'').split(',').filter(x=>x.trim()).length>1?c+' '+s:c;
+// main role plus any extra duties
+window.rolesOf=u=>[u.role,...(u.duties||[])];
+const DUTIES=['teacher','classteacher','admin','exam','timetable','office'];
+const dutyBoxes=(u={})=>DUTIES.filter(r=>r!==u.role).map(r=>`<label style="display:block"><input type="checkbox" data-duty="${r}" ${(u.duties||[]).includes(r)?'checked':''}> ${esc(rn(r))}</label>`).join('');
+const ticksOf=el=>[...el.querySelectorAll('[data-duty]:checked')].map(x=>x.dataset.duty);
 window.schoolName=()=>S.name.split(',')[0].trim();
 const safe=v=>v?.startsWith('data:image/')?`<img src="${esc(v)}" alt="">`:'';
 window.banner=(title,sub='')=>`<div class="bn"><span>${safe(S.logo)}</span><div><h1>${esc(schoolName())}</h1>${esc(S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan')} · Phone: ${esc(S.phone||'0685953318')}<br><span class="t">${esc(title)}</span>${sub?`<small>${esc(sub)}</small>`:''}</div><span>${safe(S.logo2)}</span></div>`;
@@ -170,11 +175,11 @@ function login(){
  $('form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(fail)};
  $('#fp').onclick=()=>$('#em').value&&noEmail(toEmail($('#em').value))?say('Ask the admin for a new login'):$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
-const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me.role)&&(!me.tabs||me.tabs.includes(x.id))));
+const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles.some(r=>rolesOf(me).includes(r))&&(!me.tabs||me.tabs.includes(x.id))));
 
 function render(){
- dir();const admin=me.role==='admin';
- const nav=[['home','Dashboard'],...(['admin','office'].includes(me.role)?[]:[['myprofile','My profile']]),...(me.role==='classteacher'?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].includes(me.role)?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(['admin','exam'].includes(me.role)?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
+ dir();const admin=rolesOf(me).includes('admin');
+ const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>['admin','office'].includes(r))?[]:[['myprofile','My profile']]),...(rolesOf(me).includes('classteacher')?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].some(r=>rolesOf(me).includes(r))?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(['admin','exam'].some(r=>rolesOf(me).includes(r))?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
  app.classList.toggle('mini',getLS('mini')==='1');app.innerHTML=`<header><button id="mn" aria-label="Menu">${ico('menu')}</button>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1 style="white-space:normal;line-height:1.2">${esc(schoolName())}<small style="display:block;font-size:.75em">${esc(S.city??'Rahim Yar Khan')}</small></h1>${page==='home'?'':`<span>${esc(me.name)} (${rn(me.role)})</span>`}<button id="dm" title="Dark mode" aria-label="Dark mode">${ico('moon')}</button><button id="rf" title="Refresh" aria-label="Refresh">${ico('refresh-cw')}</button><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
@@ -185,7 +190,7 @@ function render(){
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=b.dataset.p;render()});
  const m=$('main');
  if(page==='home'){
-  const office=['admin','office'].includes(me.role),now=new Date(),h=now.getHours();
+  const office=['admin','office'].some(r=>rolesOf(me).includes(r)),now=new Date(),h=now.getHours();
   const k=(label,val,c,id='')=>`<div class="kpi" style="--c:${c}">${label}<b ${id?`id="${id}"`:''}>${val}</b></div>`;
   m.innerHTML=`<div class="hero"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}, ${esc(me.name)}</h2>${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Session ${esc(S.year)}</div>
   <div class="tiles4">${office?k('Students','…',HUE[0],'k1')+k('Staff','…',HUE[2],'k2')+k('Staff present today','…',HUE[1],'k3'):''}${k('Classes',S.classes.length,HUE[3])}</div>
@@ -200,7 +205,7 @@ function render(){
  else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='exams'&&visible().some(x=>x.id==='exams'))||page==='marks')exams(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||page==='ttview')timetable(m,{db,me,esc,say,fail}).catch(fail);
- else if(page==='groups'&&['admin','exam'].includes(me.role))import('./groups.js').then(x=>x.groups(m,{db,S,esc,say,fail})).catch(fail);
+ else if(page==='groups'&&['admin','exam'].some(r=>rolesOf(me).includes(r)))import('./groups.js').then(x=>x.groups(m,{db,S,esc,say,fail})).catch(fail);
  else if(page==='settings'&&admin){settings(m);import('./backup.js').then(x=>x.backup(m,{db,say,fail})).catch(fail)}
  else if(page==='tabman'&&admin)tabman(m);
  else m.innerHTML=`<div class="box">This section has no content yet.</div>`;
@@ -233,10 +238,15 @@ const countTicks=root=>root.addEventListener('change',e=>{if(!e.target.matches('
 const HIDEABLE=[['bform','B-Form No'],['dob','Date of birth'],['doa','Admission date'],['phone','Contact number'],['address','Address'],['worker','Worker name'],['cnic','Worker CNIC'],['factory','Factory name'],['route','Bus route']];
 function permissions(m,list){
  m.querySelectorAll('.usr tr').forEach((tr,i)=>{
+  if(!i)tr.insertAdjacentHTML('beforeend','<th>Extra duties</th>');
+  else if(list[i-1]){const v=list[i-1],c=tr.insertCell();
+   c.innerHTML=`<details><summary>${esc((v.duties||[]).map(rn).join(', ')||'None')} ▾</summary>${dutyBoxes(v)}<button class="go">Save duties</button></details>`;
+   if(v.id===me.id)c.querySelector('button').disabled=true;
+   c.querySelector('button').onclick=()=>{const data={duties:ticksOf(c),tabs:null};setDoc(doc(db,'users',v.id),data,{merge:true}).then(()=>{Object.assign(v,data);say('Duties saved');render()}).catch(fail)}}
   if(!i)return tr.insertAdjacentHTML('beforeend','<th>Permissions</th>');
   const u=list[i-1],td=tr.insertCell();if(!u)return;
-  if(u.role==='admin'){td.textContent='Everything';return}
-  const tabs=S.tabs.filter(x=>x.on&&x.roles.includes(u.role)),hide=u.hide||[];
+  if(rolesOf(u).includes('admin')){td.textContent='Everything';return}
+  const tabs=S.tabs.filter(x=>x.on&&x.roles.some(r=>rolesOf(u).includes(r))),hide=u.hide||[];
   const box=(kind,id,label,on)=>`<label style="display:block"><input type="checkbox" data-${kind}="${esc(id)}" ${on?'checked':''}> ${esc(label)}</label>`;
   td.innerHTML=`<details><summary>Choose ▾</summary><b>Tabs to show</b>${tabs.map(x=>box('tb',x.id,x.e,!u.tabs||u.tabs.includes(x.id))).join('')||'<p>No tabs for this role.</p>'}<b>Student details to show</b>${HIDEABLE.map(([k,l])=>box('sf',k,l,!hide.includes(k))).join('')}<button class="go">Save</button></details>`;
   td.querySelector('button').onclick=async()=>{
@@ -254,13 +264,14 @@ async function users(m){
  <label>Temporary password (8+)<input id="up" minlength="8" required dir="ltr"></label>
  <label>Personal ID<input id="uid" dir="ltr"></label><p id="uinfo" role="status"></p>
  <label>Role<select id="ur">${opts('teacher')}</select></label>
+ <div id="udu"><b>Extra duties (optional)</b>${dutyBoxes()}</div>
  <label id="uclw" hidden>Class in-charge of<select id="ucl"><option value="">Select class</option>${slotList().map(([c,x])=>`<option value="${esc(c+'|'+x)}">${esc(c+' - '+x)}</option>`).join('')}</select></label>
  <div id="utw"><b>Classes and subjects</b><p>Open a class and tick the subjects.</p>${subjectPicker(SUBJECTS)}</div>
  <button class="go">Create user</button></form>
- <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>Account</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button> <button data-pw="${u.id}" ${noEmail(u.email)?'hidden':''}>Reset password</button> <button data-nl="${u.id}" ${u.id===me.id?'disabled':''}>New login</button> <button data-del="${u.id}" ${u.id===me.id?'disabled':''}>Delete</button></td><td>${u.role==='classteacher'?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].includes(u.role)?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><button data-ts="${u.id}">Choose subjects</button>`:''}</td></tr>`).join('')}</table></div>`;
- const form=m.querySelector('form'),teaches=()=>['teacher','classteacher'].includes($('#ur').value);
- const showFields=()=>{$('#uclw').hidden=$('#ur').value!=='classteacher';$('#utw').hidden=!teaches()};
- $('#ur').onchange=showFields;showFields();countTicks(form);
+ <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>Account</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button> <button data-pw="${u.id}" ${noEmail(u.email)?'hidden':''}>Reset password</button> <button data-nl="${u.id}" ${u.id===me.id?'disabled':''}>New login</button> <button data-del="${u.id}" ${u.id===me.id?'disabled':''}>Delete</button></td><td>${rolesOf(u).includes('classteacher')?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].some(r=>rolesOf(u).includes(r))?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><button data-ts="${u.id}">Choose subjects</button>`:''}</td></tr>`).join('')}</table></div>`;
+ const form=m.querySelector('form'),picked=()=>[$('#ur').value,...ticksOf($('#udu'))],teaches=()=>picked().some(r=>['teacher','classteacher'].includes(r));
+ const showFields=()=>{$('#uclw').hidden=!picked().includes('classteacher');$('#utw').hidden=!teaches()};
+ $('#ur').onchange=showFields;$('#udu').onchange=showFields;showFields();countTicks(form);
  $('#ucl').onchange=()=>{const d=[...form.querySelectorAll('[data-slot]')].find(x=>x.dataset.slot===$('#ucl').value);if(d)d.open=true};
  // Personal ID -> name from Staff, subjects and in-charge class from the time table
  let auto=[];
@@ -277,9 +288,9 @@ async function users(m){
    info.textContent=`Time table: ${r.teach.length} subjects ticked.`+(r.missed.length?' Please tick yourself: '+r.missed.join(', '):'');
   }catch(x){fail(x)}};
  form.onsubmit=async e=>{e.preventDefault();
-  const role=$('#ur').value,emp=$('#uid').value.trim(),name=$('#un').value,[cls='',sec='']=role==='classteacher'?$('#ucl').value.split('|'):[];
+  const role=$('#ur').value,emp=$('#uid').value.trim(),name=$('#un').value,duties=ticksOf($('#udu')).filter(r=>r!==role),[cls='',sec='']=picked().includes('classteacher')?$('#ucl').value.split('|'):[];
   if(teaches()&&!emp)return say('Enter the Personal ID');
-  if(role==='classteacher'&&!cls)return say('Select the in-charge class');
+  if(picked().includes('classteacher')&&!cls)return say('Select the in-charge class');
   const same=emp&&list.find(u=>u.emp===emp);if(same)return say('This Personal ID is already used by '+same.name);
   const teach=teaches()?ticked(form):[];
   if(teaches()&&!teach.length&&!await ask('No subject is ticked. Create the user without subjects?'))return;
@@ -287,7 +298,7 @@ async function users(m){
   // separate connection so the admin stays logged in
   const extra=initializeApp(config,'new'+Date.now());
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
-   await setDoc(doc(db,'users',c.user.uid),{name,email,role,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
+   await setDoc(doc(db,'users',c.user.uid),{name,email,role,duties,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
   catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
  permissions(m,list);cardify(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
  m.querySelectorAll('[data-n]').forEach(s=>s.onchange=()=>{const name=s.value.trim(),u=list.find(x=>x.id===s.dataset.n);if(!name){s.value=u.name;return}updateDoc(doc(db,'users',u.id),{name}).then(()=>{u.name=name;if(u.id===me.id)me.name=name;say('Name saved');render()}).catch(fail)});

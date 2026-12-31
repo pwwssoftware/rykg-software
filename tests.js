@@ -5,7 +5,7 @@ const TERMS=['1st Term','Mid Term','Annual','Pre-Board','December Test'];
 const grade=p=>p>=80?'A+':p>=70?'A':p>=60?'B':p>=50?'C':p>=40?'D':'F';
 
 export async function tests(m,{db,S,me,esc,say,fail}){
- const boss=['admin','exam'].includes(me.role),ref=collection(db,'tests'),teach=me.teach||[];
+ const boss=['admin','exam'].some(r=>rolesOf(me).includes(r)),ref=collection(db,'tests'),teach=me.teach||[];
  if(!boss&&!teach.length){m.innerHTML='<div class="box">No subjects are assigned to you. Ask the admin.</div>';return}
  m.innerHTML='<div class="box load">Loading…</div>';
  const snaps=boss?[await getDocs(ref)]:await Promise.all(teach.map(k=>{const[c,s,j]=k.split('|');return getDocs(query(ref,where('cls','==',c),where('sec','==',s),where('subject','==',j)))}));

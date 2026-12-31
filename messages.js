@@ -25,7 +25,7 @@ export async function messages(m,{db,S,me,esc,say,fail}){
  <p><button class="go" id="mk">Make list</button></p></div><div class="box" id="res"></div><div class="box" id="hist"></div>`;
  const $=s=>m.querySelector(s);
  const hist=()=>{history.sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
-  $('#hist').innerHTML=`<h3>Message history</h3><table class="mh2"><tr><th>Date</th><th>Message</th><th>Students</th><th>By</th><th>Action</th></tr>${history.slice(0,30).map(h=>`<tr><td>${esc(dmy(h.date))}</td><td>${esc(h.text)}</td><td>${h.count}</td><td>${esc(h.by)}</td><td><button data-u="${esc(h.id)}">Use again</button>${me.role==='admin'?` <button data-d="${esc(h.id)}">Delete</button>`:''}</td></tr>`).join('')}</table>`;
+  $('#hist').innerHTML=`<h3>Message history</h3><table class="mh2"><tr><th>Date</th><th>Message</th><th>Students</th><th>By</th><th>Action</th></tr>${history.slice(0,30).map(h=>`<tr><td>${esc(dmy(h.date))}</td><td>${esc(h.text)}</td><td>${h.count}</td><td>${esc(h.by)}</td><td><button data-u="${esc(h.id)}">Use again</button>${rolesOf(me).includes('admin')?` <button data-d="${esc(h.id)}">Delete</button>`:''}</td></tr>`).join('')}</table>`;
   cardify($('.mh2'));
   $('#hist').querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{$('#ty').value='Write my own';$('#tx').value=history.find(h=>h.id===b.dataset.u).text;scrollTo(0,0)});
   $('#hist').querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{if(!await ask('Delete this history entry?',{danger:true}))return;try{await deleteDoc(doc(db,'messages',b.dataset.d));history.splice(history.findIndex(h=>h.id===b.dataset.d),1);hist()}catch(x){fail(x)}})};

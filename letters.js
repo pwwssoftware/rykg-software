@@ -22,7 +22,7 @@ async function shrink(file,max,type){
 
 export async function letters(m,{db,S,me,esc,say,fail}){
  m.innerHTML='<div class="box load">Loading…</div>';
- const admin=me.role==='admin',ref=id=>doc(db,'letters',id),get=async id=>(await getDoc(ref(id))).data();
+ const admin=rolesOf(me).includes('admin'),ref=id=>doc(db,'letters',id),get=async id=>(await getDoc(ref(id))).data();
  // documents starting with "_" hold the letter settings, signature and dispatch counter
  const saved=(await getDocs(collection(db,'letters'))).docs.map(d=>d.data()).filter(x=>x.id);
  let cfg={prefix:'',signer:'Principal',cc:'',officeSign:false,...await get('_config')},sign=(await get('_sign'))?.img||'';

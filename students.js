@@ -16,8 +16,8 @@ function photo(db,adm){
 const thumb=async(db,el)=>{const v=await photo(db,el.dataset.p);if(v&&!el.firstElementChild){const i=new Image();i.src=v;i.alt='';el.textContent='';el.append(i);el.classList.add('has')}};
 
 export async function students(m,{db,S,me,esc,say,fail}){
- const staff=['admin','office'].includes(me.role);
- if(!staff&&!(me.role==='classteacher'&&me.cls)){m.innerHTML='<div class="box">No class has been assigned to you. Ask the admin.</div>';return}
+ const staff=['admin','office'].some(r=>rolesOf(me).includes(r));
+ if(!staff&&!(rolesOf(me).includes('classteacher')&&me.cls)){m.innerHTML='<div class="box">No class has been assigned to you. Ask the admin.</div>';return}
  if(!cache||owner!==me.id){
   m.innerHTML='<div class="box load">Loading students…</div>';
   const ref=collection(db,'students');
@@ -26,7 +26,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
   if(staff)(await getDocs(collection(db,'studentPrivate'))).forEach(d=>priv[d.id]=d.data());
   cache=snap.docs.map(d=>({...d.data(),...priv[d.id]}));owner=me.id;
  }
- const hide=me.role==='admin'?[]:me.hide||[];
+ const hide=rolesOf(me).includes('admin')?[]:me.hide||[];
  const fields=F.filter(f=>(staff||!f[3])&&!hide.includes(f[0]));
  const secs=c=>(S.classes.find(x=>x.name===c)?.sections||'').split(',').map(s=>s.trim()).filter(Boolean);
  const opts=(a,v,first)=>(first?`<option value="">${first}</option>`:'')+a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
@@ -92,8 +92,8 @@ export async function students(m,{db,S,me,esc,say,fail}){
   m.innerHTML=`<div class="box noprint"><input id="q" placeholder="Search name, father, admission or roll no">
   <select id="so" title="Sort order"><option value="name">Sort: Name A–Z</option><option value="roll">Sort: Roll number</option><option value="adm">Sort: Admission number</option></select> <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
   <select id="fq">${opts(CHOICES.quota,'','All quotas')}</select> <select id="ft">${opts(CHOICES.transport,'','Transport: all')}</select> <select id="fx">${opts(CHOICES.status,'Active','All statuses')}</select>
-  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <button id="rn">Arrange roll numbers</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p>${me.role==='admin'?'<p><button id="sa">Select all</button> <button id="sn">Clear selection</button> <button id="ds" class="go danger" disabled>Delete selected</button> <button id="rz" class="go danger">Reset ALL student data</button></p>':''}</div><div class="box" id="res"></div>`;
-  const $=s=>m.querySelector(s);let shown=[],limit=50;const admin=me.role==='admin',sel=new Set();
+  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <button id="rn">Arrange roll numbers</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p>${rolesOf(me).includes('admin')?'<p><button id="sa">Select all</button> <button id="sn">Clear selection</button> <button id="ds" class="go danger" disabled>Delete selected</button> <button id="rz" class="go danger">Reset ALL student data</button></p>':''}</div><div class="box" id="res"></div>`;
+  const $=s=>m.querySelector(s);let shown=[],limit=50;const admin=rolesOf(me).includes('admin'),sel=new Set();
   $('#so').value=stuOrder();
   const count=()=>{if(admin){$('#ds').textContent=`Delete selected (${sel.size})`;$('#ds').disabled=!sel.size}};
   const draw=()=>{
