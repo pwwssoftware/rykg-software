@@ -49,7 +49,7 @@ function slips(box,made,esc){
 
 export function bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail}){
  const box=document.createElement('div');box.className='box';
- box.innerHTML=`<h3>Create logins from the time table</h3><button data-b="in">All class in-charges</button> <button data-b="all">All teachers</button><div></div>`;
+ box.innerHTML=`<h3>Create logins from the time table</h3><button data-b="in">All class in-charges</button> <button data-b="all">All teachers</button> <button data-nt>Non-teaching staff</button><div></div>`;
  m.prepend(box);const out=box.querySelector('div');
  box.querySelectorAll('[data-b]').forEach(b=>b.onclick=async()=>{try{
   out.textContent='Reading time table…';
@@ -73,6 +73,24 @@ export function bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail}){
    }
    slips(out,made,esc)};
  }catch(x){out.textContent='';fail(x)}});
+ // office staff: the admin chooses who gets a login and what each one may do
+ box.querySelector('[data-nt]').onclick=async()=>{try{
+  out.textContent='Reading staff…';
+  const rows=(await getDocs(collection(db,'staff'))).docs.map(d=>d.data()).filter(p=>p.emp&&p.type!=='Teaching'&&(!p.status||p.status==='Active')&&!list.some(u=>u.emp===p.emp)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  const ROLES=[['office','Office'],['exam','Exam branch'],['timetable','Time table in-charge'],['admin','Admin (full control)']];
+  out.innerHTML=rows.length?`<table><tr><th></th><th>Name</th><th>Post</th><th>Access</th></tr>${rows.map((p,i)=>`<tr data-i="${i}"><td><input type="checkbox"></td><td>${esc(p.name)} (${esc(p.emp)})${p.type?'':'<br><small>Staff type not set</small>'}</td><td>${esc(p.desig||'')}</td><td><select>${ROLES.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></td></tr>`).join('')}</table><button class="go" data-go>Create ticked logins</button>`:'<p>Every non-teaching staff member already has a login.</p>';
+  const go=out.querySelector('[data-go]');if(!go)return;
+  go.onclick=async()=>{const pick=[...out.querySelectorAll('[data-i]')].filter(tr=>tr.querySelector('input').checked).map(tr=>({p:rows[tr.dataset.i],role:tr.querySelector('select').value})),made=[];
+   if(!pick.length)return say('Tick at least one person');
+   const strong=pick.filter(x=>['admin','exam'].includes(x.role)).map(x=>`${x.p.name} (${x.role})`);
+   if(strong.length&&!await ask(`These people will get wide powers: ${strong.join(', ')}. Continue?`))return;
+   go.disabled=true;
+   for(const {p,role} of pick){
+    try{go.textContent=`Creating ${made.length+1} of ${pick.length}…`;made.push({...await create(db,config,p.emp,{name:p.name,emp:p.emp,role,cls:'',sec:'',teach:[],sections:[]}),name:p.name,phone:phoneOf(p)})}
+    catch(x){fail(x);break}
+   }
+   slips(out,made,esc)};
+ }catch(x){out.textContent='';fail(x)}};
  // new login for the same Staff ID; the old one is switched off, records stay
  m.querySelectorAll('[data-nl]').forEach(b=>b.onclick=async()=>{const u=list.find(x=>x.id===b.dataset.nl);
   if(!await ask(`Make a new login for ${u.name}? The old login will be disabled.`))return;
