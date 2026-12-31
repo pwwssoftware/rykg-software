@@ -45,8 +45,8 @@ export function importBox(out,{db,S,all,k,esc,say,fail,addClasses,done}){
      const marked=new Set(made.has(e.id)?(await getDocs(query(collection(db,'examMarks'),where('examId','==',e.id)))).docs.map(d=>d.data().subject):[]);
      const sheet=x.classes[e.cls].map(r=>({...r,time})),papers=[];
      for(const r of sheet)for(let s of subjects(r.p)){
-      const old=e.papers.find(p=>norm(p.s)===norm(s)||(s==='Isl'&&/^isl/i.test(p.s)));
-      s=old?.s||(s==='Isl'?'Isl (C)':s);
+      const old=e.papers.find(p=>subName(p.s)===subName(s)||(s==='Isl'&&/^isl/i.test(p.s)));
+      s=old?.s||(s==='Isl'?'Isl (C)':subName(s));
       if(!papers.some(p=>p.s===s))papers.push({total:100,...old,s,date:r.date,day:r.day,time})}
      // never drop a subject that already has marks
      e.papers.forEach(p=>{if(marked.has(p.s)&&!papers.some(q=>q.s===p.s))papers.push(p)});

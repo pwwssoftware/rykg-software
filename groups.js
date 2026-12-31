@@ -32,7 +32,7 @@ export async function groups(m,{db,S,esc,say,fail}){
   m.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{const i=+b.dataset.ed,g=D.list[i]||{cls:classes[0],name:'',comp:[],el:[]},f=m.querySelector('[data-form]');
    f.innerHTML=`<form class="fgrid"><label>Class<select id="gc" ${i<0?'':'disabled'}>${classes.map(c=>`<option ${c===g.cls?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label>Group name<input id="gn" required value="${esc(g.name)}"></label><label>Compulsory subjects (commas)<input id="gm" value="${esc(g.comp.join(', '))}"></label><label>Elective subjects (commas)<input id="ge" value="${esc(g.el.join(', '))}"></label><button class="go">Save group</button></form>`;
    f.querySelector('form').onsubmit=e=>{e.preventDefault();const v=k=>f.querySelector(k).value;
-    const n={id:g.id||Date.now().toString(36),cls:v('#gc'),name:v('#gn').trim(),comp:list(v('#gm')),el:list(v('#ge')),active:g.active??true};
+    const n={id:g.id||Date.now().toString(36),cls:v('#gc'),name:v('#gn').trim(),comp:list(v('#gm')).map(subName),el:list(v('#ge')).map(subName),active:g.active??true};
     if(i<0)D.list.push(n);else D.list[i]=n;save().then(draw).catch(fail)}});
   m.querySelector('[data-sec]').onchange=e=>students(e.target.value).catch(fail);
  };

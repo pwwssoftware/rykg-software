@@ -104,7 +104,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const map=on?(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+e.cls+'_'+e.sec)))).data()?.map||{}:{};
   const rows=list.map(s=>{let got=0,max=0,failed=0,incomplete=false;
    const g=on?G.list.find(x=>x.id===map[snapIds[e.cls+'|'+e.sec].get(s)]?.g):null;if(on&&!g)incomplete=true;
-   const subs=e.papers.map(p=>{if(g&&![...g.comp,...g.el].includes(p.s))return{...p,v:'—',off:true,pc:NaN};const v=marks[p.s]?.[s.adm];if(v===undefined||v===''){missing++;incomplete=true}const n=v==='A'?0:+v||0,pc=n/p.total*100;got+=n;max+=p.total;if(pc<e.pass)failed++;return{...p,v:v??'-',pc}});
+   const subs=e.papers.map(p=>{if(g&&![...g.comp,...g.el].some(x=>subName(x)===subName(p.s)))return{...p,v:'—',off:true,pc:NaN};const v=marks[p.s]?.[s.adm];if(v===undefined||v===''){missing++;incomplete=true}const n=v==='A'?0:+v||0,pc=n/p.total*100;got+=n;max+=p.total;if(pc<e.pass)failed++;return{...p,v:v??'-',pc}});
    const pc=max?got/max*100:0,pass=!incomplete&&failed<=e.allow&&pc>=e.pass;
    return{s,g:g?.id||'',gn:g?.name||'',subs,got,max,pc,result:incomplete?'Incomplete':pass?'Pass':'Fail',grade:pass?grade(pc,e.grades):incomplete?'-':'F',pos:'-'}});
   // positions are separate for each group
@@ -144,7 +144,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   for(const k of slots){const[cls,sec]=k.split('|'),id=encodeURIComponent([session,name,cls,sec].join('_')).replace(/\./g,'%2E');
    if(all.some(x=>x.id===id))continue;
    const first=all.find(x=>x.name===name&&x.session===session),line=(S.classSubjects||'').split('\n').find(l=>l.split(':')[0].trim()===cls);
-   const subs=line?line.slice(line.indexOf(':')+1).split(',').map(x=>x.trim()).filter(Boolean):SUBJECTS.slice(0,6);
+   const subs=line?line.slice(line.indexOf(':')+1).split(',').map(subName).filter(Boolean):SUBJECTS.slice(0,6);
    const d={name,session,cls,sec,incharge:'',pass:first?.pass??40,allow:board(cls)?0:2,locked:false,papers:subs.map(s=>({s,total:100,date:'',time:''}))};
    if(first?.openAt){d.openAt=first.openAt;d.closeAt=first.closeAt}
    if(first?.grades)d.grades=first.grades;
@@ -221,7 +221,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const G=(await getDoc(doc(db,'groups','setup'))).data();
   if(!G?.on.includes(e.cls))return{list,note:''};
   const map=(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+e.cls+'_'+e.sec)))).data()?.map||{},sid=snapIds[e.cls+'|'+e.sec];
-  const n=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,''),has=g=>[...g.comp,...g.el].some(x=>n(x)===n(subject));
+  has=g=>[...g.comp,...g.el].some(x=>subName(x)===subName(subject));
   const gs=G.list.filter(g=>g.cls===e.cls),groupOf=s=>gs.find(g=>g.id===map[sid.get(s)]?.g);
   // a subject that only some groups take: a student with no group is left out
   const some=gs.some(has)&&!gs.every(has),none=list.filter(s=>!groupOf(s)).length;
@@ -237,7 +237,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
    b.querySelectorAll('.sl:checked').forEach(c=>{const[cls,sec]=c.value.split('|'),id=encodeURIComponent([session,name,cls,sec].join('_')).replace(/\./g,'%2E');
     if(all.some(x=>x.id===id))return;
     const line=(S.classSubjects||'').split('\n').find(l=>l.split(':')[0].trim()===cls);
-    const subs=line?line.slice(line.indexOf(':')+1).split(',').map(x=>x.trim()).filter(Boolean):SUBJECTS.slice(0,6);
+    const subs=line?line.slice(line.indexOf(':')+1).split(',').map(subName).filter(Boolean):SUBJECTS.slice(0,6);
     const d={name,session,cls,sec,incharge:'',pass:40,allow:board(cls)?0:2,locked:false,papers:subs.map(s=>({s,total:100,date:'',time:''}))};
     batch.set(doc(db,'exams',id),d);made.push({id,...d})});
    if(!made.length)return say('Select a class without this exam');
@@ -257,7 +257,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   body.onclick=ev=>{if(ev.target.classList.contains('rm'))ev.target.closest('tr').remove()};
   b.querySelector('#add').onclick=()=>body.insertAdjacentHTML('beforeend',row({s:'',total:100}));
   b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();
-   const papers=[...body.rows].map(tr=>{const p={};tr.querySelectorAll('[data-k]').forEach(x=>p[x.dataset.k]=x.value.trim());p.total=+p.total;return{...e.papers.find(o=>o.s===p.s),...p}});
+   const papers=[...body.rows].map(tr=>{const p={};tr.querySelectorAll('[data-k]').forEach(x=>p[x.dataset.k]=x.value.trim());p.total=+p.total;if(!e.papers.some(o=>o.s===p.s))p.s=subName(p.s);return{...e.papers.find(o=>o.s===p.s),...p}});
    if(!papers.length||new Set(papers.map(p=>p.s)).size!==papers.length)return say('Add each subject only once');
    const d={incharge:v('#in').trim(),pass:+v('#pa'),allow:+v('#al'),papers};
    try{
