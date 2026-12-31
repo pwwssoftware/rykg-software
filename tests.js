@@ -1,4 +1,4 @@
-import {doc,getDocs,collection,query,where,setDoc,deleteDoc} from "./db.js";
+import {doc,getDoc,getDocs,collection,query,where,setDoc,deleteDoc} from "./db.js";
 
 export const SUBJECTS=['Eng','Urdu','Math','G. Sci','Comp.','Isl (C)','Isl (E)','P.S','Geo & Hist.','Phy','Che','Bio','G.K','N.Q','T.Q','Health & Physical Edu.','Sociology','Statistics','Lib. Science','Education','Civics','Eco.','H.Eco','Agri','Electricity','Wood Works'];
 const TERMS=['1st Term','Mid Term','Annual','Pre-Board','December Test'];
@@ -55,14 +55,25 @@ export async function tests(m,{db,S,me,esc,say,fail}){
   const[cls,sec,subject]=slot.split('|');
   m.innerHTML='<div class="box load">Loading students…</div>';
   const snap=await getDocs(query(collection(db,'students'),where('cls','==',cls),where('sec','==',sec)));
-  const list=snap.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active').sort(byStudent);
+  const ids=new Map(),all12=snap.docs.map(d=>{const s=d.data();ids.set(s,d.id);return s}).filter(s=>(s.status||'Active')==='Active').sort(byStudent);
+  // group classes: only the students whose group has this subject
+  let list=all12,note='';
+  const G=(await getDoc(doc(db,'groups','setup'))).data();
+  if(G?.on.includes(cls)){
+   const map=(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+cls+'_'+sec)))).data()?.map||{};
+   const gs=G.list.filter(g=>g.cls===cls),has=g=>[...g.comp,...g.el].some(x=>subName(x)===subName(subject)),groupOf=s=>gs.find(g=>g.id===map[ids.get(s)]?.g);
+   const some=gs.some(has)&&!gs.every(has),none=all12.filter(s=>!groupOf(s)).length;
+   // students already marked in a saved test stay on it
+   list=all12.filter(s=>{const g=groupOf(s);return t?.marks[s.adm]||(g?has(g):!some)});
+   if(none&&some)note=`${none} student(s) have no group and may be missing. Ask the exam branch to set Students' choices.`;
+  }
   m.innerHTML=`<form class="box"><h3>${esc(label(slot))}</h3>
   <label>Term<select id="te">${TERMS.map(x=>`<option ${t?.term===x?'selected':''}>${x}</option>`).join('')}</select></label>
   <label>Test type<select id="ty"><option>Weekly</option><option ${t?.type==='Monthly'?'selected':''}>Monthly</option></select></label>
   <label>Date<input type="date" id="dt" required value="${esc(t?.date||new Date().toLocaleDateString('en-CA'))}"></label>
   <label>Topic<input id="tp" value="${esc(t?.topic||'')}"></label>
   <label>Total marks<input type="number" id="tm" min="1" required value="${t?.total||''}"></label>
-  <p>Enter marks, or A for absent.</p><table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" required inputmode="decimal" value="${esc(t?.marks[s.adm]?.m??'')}"></td></tr>`).join('')}</table>
+  <p>Enter marks, or A for absent.</p>${note?`<p style="color:#b00"><b>${esc(note)}</b></p>`:''}<table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" required inputmode="decimal" value="${esc(t?.marks[s.adm]?.m??'')}"></td></tr>`).join('')}</table>
   <p><button class="go" ${list.length?'':'disabled'}>Save test</button> <button type="button" id="no">Cancel</button></p></form>`;
   m.querySelector('#no').onclick=home;
   m.querySelector('form').onsubmit=async e=>{e.preventDefault();
