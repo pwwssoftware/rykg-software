@@ -40,7 +40,7 @@ export function importBox(out,{db,S,all,k,esc,say,fail,addClasses,done}){
     if(!time){b.target.disabled=false;return say("Enter the paper time first")}
     const slots=found.flatMap(c=>(S.classes.find(z=>z.name===c).sections||'').split(',').map(s=>s.trim()).filter(Boolean).map(s=>c+'|'+s));
     const made=new Set(all.map(e=>e.id));await addClasses(name,session,slots);
-    const list=all.filter(e=>e.name===name&&e.session===session&&x.classes[e.cls]&&!e.locked&&!e.hidden),w=writeBatch(db),changes=[];
+    const list=all.filter(e=>e.name===name&&e.session===session&&x.classes[e.cls]&&!e.locked&&!e.hidden),w=writeBatch(db),changes=[],lost=[];
     for(const e of list){
      const marked=new Set(made.has(e.id)?(await getDocs(query(collection(db,'examMarks'),where('examId','==',e.id)))).docs.map(d=>d.data().subject):[]);
      const sheet=x.classes[e.cls].map(r=>({...r,time})),papers=[];
@@ -48,9 +48,10 @@ export function importBox(out,{db,S,all,k,esc,say,fail,addClasses,done}){
       const old=e.papers.find(p=>subName(p.s)===subName(s)||(s==='Isl'&&/^isl/i.test(p.s)));
       s=old?.s||(s==='Isl'?'Isl (C)':subName(s));
       if(!papers.some(p=>p.s===s))papers.push({total:100,...old,s,date:r.date,day:r.day,time})}
-     // never drop a subject that already has marks
-     e.papers.forEach(p=>{if(marked.has(p.s)&&!papers.some(q=>q.s===p.s))papers.push(p)});
+     // only the date sheet subjects stay; note any removed subject that had marks
+     e.papers.forEach(p=>{if(marked.has(p.s)&&!papers.some(q=>q.s===p.s))lost.push(`${e.cls} ${p.s}`)});
      w.set(doc(db,'exams',e.id),{papers,sheet},{merge:true});changes.push([e,{papers,sheet}])}
+    if(lost.length&&!await ask(`These subjects are not on the date sheet but have marks: ${lost.join(', ')}. Remove them from the exam? Their marks will not show in the result.`,{danger:true})){b.target.disabled=false;return}
     await w.commit();changes.forEach(([e,d])=>Object.assign(e,d));say(`Date sheet saved for ${list.length} classes`);done();
    }catch(z){b.target.disabled=false;fail(z)}};
  }catch(z){fail(z)}};
