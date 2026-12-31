@@ -19,6 +19,10 @@ export async function tests(m,{db,S,me,esc,say,fail}){
   chart(box.querySelector('table'));
   box.querySelector('#pr').onclick=()=>print();box.querySelector('#xl').onclick=()=>XLSX.writeFile(XLSX.utils.table_to_book(box.querySelector('table'),{raw:true}),'report.xlsx')};
 
+ // admission numbers of students marked as left (or otherwise not Active) in a class
+ const gone=async(cls,sec)=>{const snap=await getDocs(query(collection(db,'students'),where('cls','==',cls),where('sec','==',sec)));
+  return new Set(snap.docs.map(d=>d.data()).filter(s=>(s.status||'Active')!=='Active').map(s=>String(s.adm)))};
+
  function home(){
   const month=new Date().toLocaleDateString('en-CA').slice(0,7);
   m.innerHTML=`<div class="box noprint"><label>Class <select id="tc"><option value="">Select class</option>${[...new Set(slots.map(k=>k.split('|').slice(0,2).join('|')))].map(k=>`<option value="${esc(k)}">${esc(cl(...k.split('|')))}</option>`).join('')}</select></label> <label>Subject <select id="tj"><option value="">Select subject</option></select></label> <button class="go" id="new">Enter marks</button> <button id="cs">Class test summary</button></div>
@@ -33,15 +37,17 @@ export async function tests(m,{db,S,me,esc,say,fail}){
   $('#list').onclick=listing;
   $('#sum').onclick=()=>{const by=$('#by').value,g={};inMonth().forEach(t=>{const k=by==='class'?cl(t.cls,t.sec):t[by];g[k]??={n:0,p:[]};g[k].n++;Object.values(t.marks).forEach(x=>x.m!=='A'&&g[k].p.push(x.m/t.total*100))});
    show(`${$('#by').selectedOptions[0].text}-wise summary | ${$('#tr').value||'All terms'} | ${$('#mon').value||'All dates'}`,table([$('#by').selectedOptions[0].text,'Tests','Entries','Average %','Pass %'],Object.entries(g).map(([k,v])=>[k,v.n,v.p.length,v.p.length?(v.p.reduce((a,b)=>a+b,0)/v.p.length).toFixed(1):'-',v.p.length?(v.p.filter(x=>x>=40).length/v.p.length*100).toFixed(1):'-'])))};
-  const totals=list=>{const o={};list.forEach(t=>Object.entries(t.marks).forEach(([adm,x])=>{if(x.m==='A')return;const k=[t.cls,t.sec,t.subject,adm].join('|');o[k]??={t,x,got:0,max:0};o[k].got+=x.m;o[k].max+=t.total}));return Object.values(o)};
-  $('#weak').onclick=()=>show('Below 40% in '+$('#mon').value,table(['Class','Section','Subject','Roll','Name','%'],totals(inMonth()).filter(v=>v.got/v.max<0.4).map(v=>[v.t.cls,v.t.sec,v.t.subject,v.x.r,v.x.n,(v.got/v.max*100).toFixed(1)])));
+  const totals=list=>{const o={};list.forEach(t=>Object.entries(t.marks).forEach(([adm,x])=>{if(x.m==='A')return;const k=[t.cls,t.sec,t.subject,adm].join('|');o[k]??={t,x,adm,got:0,max:0};o[k].got+=x.m;o[k].max+=t.total}));return Object.values(o)};
+  $('#weak').onclick=async()=>{const left={};try{for(const t of inMonth())left[t.cls+'|'+t.sec]??=await gone(t.cls,t.sec)}catch(x){return fail(x)}
+   show('Below 40% in '+$('#mon').value,table(['Class','Section','Subject','Roll','Name','%'],totals(inMonth()).filter(v=>v.got/v.max<0.4&&!left[v.t.cls+'|'+v.t.sec].has(v.adm)).map(v=>[v.t.cls,v.t.sec,v.t.subject,v.x.r,v.x.n,(v.got/v.max*100).toFixed(1)])))};
   $('#prog').onclick=async()=>{const q=await ask('Admission number',{input:true});if(!q)return;const l=all.filter(t=>t.marks[q.trim()]).sort((a,b)=>a.date.localeCompare(b.date));if(!l.length)return say('No tests found');
    show('Progress: '+l[0].marks[q.trim()].n,table(['Date','Subject','Type','Marks','Total','%'],l.map(t=>{const x=t.marks[q.trim()];return[t.date,t.subject,t.type,x.m,t.total,x.m==='A'?'-':(x.m/t.total*100).toFixed(1)]})))};
   listing();
  }
 
- function sheet(t){
-  const rows=Object.values(t.marks).sort((a,b)=>byStudent({name:a.n,roll:a.r},{name:b.n,roll:b.r}));
+ async function sheet(t){
+  let left=new Set();try{left=await gone(t.cls,t.sec)}catch(x){fail(x)}
+  const rows=Object.entries(t.marks).filter(([adm])=>!left.has(adm)).map(e=>e[1]).sort((a,b)=>byStudent({name:a.n,roll:a.r},{name:b.n,roll:b.r}));
   const ranked=rows.filter(x=>x.m!=='A').map(x=>x.m).sort((a,b)=>b-a);
   show(`${label([t.cls,t.sec,t.subject].join('|'))} | ${t.term||''} ${t.type} test | ${t.date} | ${t.topic} | Total ${t.total} | Teacher: ${t.byName}`,
    table(['Roll','Name','Marks','%','Grade','Position','Result'],rows.map(x=>{if(x.m==='A')return[x.r,x.n,'Absent','-','-','-','Absent'];const p=x.m/t.total*100;return[x.r,x.n,x.m,p.toFixed(1),grade(p),ranked.indexOf(x.m)+1,p>=40?'Pass':'Fail']})));
