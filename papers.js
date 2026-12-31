@@ -6,9 +6,15 @@ export async function papers(m,{db,me,esc,say,fail}){
  const boss=['admin','exam'].includes(me.role),ref=collection(db,'papers');
  // a shared phone must not show the previous user's draft
  if(localStorage.pwwf_uid!==me.id){KEYS.forEach(k=>localStorage.removeItem(k));localStorage.pwwf_uid=me.id}
- m.innerHTML=`<div class="box noprint"><p><label>Paper name <input data-n maxlength="80" placeholder="e.g. 9 Urdu December"></label> <button class="go" data-save>Save paper</button></p><p><select data-list style="max-width:100%"></select> <button data-open>Open</button> <button data-new>New</button> <button class="go danger" data-del>Delete</button></p></div><iframe src="./paper-maker.html" title="Paper maker" style="width:100%;height:80vh;border:0"></iframe>`;
+ m.innerHTML=`<details class="box noprint" open data-mine><summary>💾 Save / open papers</summary><p><label>Paper name <input data-n maxlength="80" placeholder="e.g. 9 Urdu December"></label> <button class="go" data-save>Save paper</button></p><p><select data-list style="max-width:100%"></select> <button data-open>Open</button> <button data-new>New</button> <button class="go danger" data-del>Delete</button></p></details><p class="noprint"><button class="go" data-full>⛶ Full screen</button></p><iframe src="./paper-maker.html" title="Paper maker" style="width:100%;height:80vh;border:0"></iframe>`;
  const $=s=>m.querySelector(s),frame=$('iframe'),list=$('[data-list]'),name=$('[data-n]');
  let rows=[],current=null;
+ if(innerWidth<=800)$('[data-mine]').open=false;
+ // full screen: the paper page covers the whole phone, with one button to come back
+ const full=$('[data-full]');
+ full.onclick=()=>{const on=full.textContent.startsWith('⛶');
+  frame.style.cssText=on?'position:fixed;inset:44px 0 0 0;width:100%;height:calc(100% - 44px);border:0;background:#fff;z-index:1000':'width:100%;height:80vh;border:0';
+  full.style.cssText=on?'position:fixed;top:4px;right:4px;z-index:1001':'';full.textContent=on?'✕ Close full screen':'⛶ Full screen'};
  async function load(){
   rows=(await getDocs(boss?ref:query(ref,where('uid','==',me.id)))).docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>b.at.localeCompare(a.at));
   list.innerHTML=`<option value="">${rows.length?'Saved papers ▾':'No saved paper yet'}</option>`+rows.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}${boss?' – '+esc(r.by):''}</option>`).join('');
