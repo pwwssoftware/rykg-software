@@ -68,7 +68,7 @@ export async function website(m,{db,S,esc,say,fail}){
  m.innerHTML='<div class="box load">Loading…</div>';
  const ref=doc(db,'website','main'),W={published:false,notices:[],gallery:[],results:[],...((await getDoc(ref)).data()||{})};
  const url=new URL('site.html',location.href).href;
- const put=async()=>{await setDoc(ref,{...W,name:S.name,address:S.address||'Hussain Abad Labour Colony, Rahim Yar Khan',phone:S.phone||'068-5953318',logo:S.logo||''})};
+ const put=async()=>{await setDoc(ref,{...W,name:S.name,city:S.city??'Rahim Yar Khan',address:S.address||'Hussain Abad Labour Colony, Rahim Yar Khan',phone:S.phone||'068-5953318',logo:S.logo||''})};
  const upload=async data=>{const id='file_'+newId();await setDoc(doc(db,'website',id),{data});return id};
  const drop=id=>id&&deleteDoc(doc(db,'website',id)).catch(()=>{});
  const run=async(btn,job)=>{btn&&(btn.disabled=true);try{const note=await job();say(note||'Saved');draw()}catch(x){fail(x);btn&&(btn.disabled=false)}};

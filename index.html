@@ -159,7 +159,9 @@ window.share=async(btn,el,name,phone,land)=>{const label=btn.textContent;try{btn
 let S=structuredClone(DEF), me, page='home', auth, db;
 const dir=()=>{document.documentElement.dir=lang==='ur'?'rtl':'ltr';document.documentElement.lang=lang};
 const fail=e=>{console.error(e);say('Failed: '+(e.code||e.message))};
-const save=async()=>{await setDoc(doc(db,'settings','school'),S);say('Saved')};
+const save=async()=>{await setDoc(doc(db,'settings','school'),S);
+// copy the public details to the website; skipped if this user may not, or the website is not set up yet
+import('./db.js').then(x=>x.updateDoc(doc(db,'website','main'),{name:S.name,city:S.city??'Rahim Yar Khan',address:S.address||'',phone:S.phone||'',logo:S.logo||''})).catch(()=>{});say('Saved')};
 
 function login(){
  dir();app.className='';const lg=getLS('logo');app.innerHTML=`<div class="lg"><form class="box">${lg?.startsWith('data:image/')?`<img src="${esc(lg)}" alt="">`:'<div style="font-size:56px">🎓</div>'}<h2 style="margin:4px 0">${esc(getLS('school')||S.name)}</h2><p>Welcome. Please log in.</p>
