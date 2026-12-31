@@ -69,8 +69,8 @@ window.ask=(msg,{input=false,danger=false}={})=>new Promise(done=>{const d=docum
  d.onclose=()=>{const ok=d.returnValue==='yes';done(input?(ok?d.querySelector('input').value:null):ok);d.remove()};
  if(input)d.querySelector('input').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();d.close('yes')}};d.showModal()});
 // order of students everywhere: by name (default), roll or admission number. Only the display changes, never the records.
-window.stuOrder=()=>{try{return localStorage.getItem('stuOrder')||'name'}catch{return 'name'}};
-window.byStudent=(a,b)=>{const o=stuOrder(),num=k=>(+a[k]||0)-(+b[k]||0),name=String(a.name||'').trim().localeCompare(String(b.name||'').trim(),undefined,{sensitivity:'base'})||String(a.father||'').trim().localeCompare(String(b.father||'').trim(),undefined,{sensitivity:'base'});
+window.stuOrder=()=>{try{return localStorage.getItem('rollOrder')||'roll'}catch{return 'roll'}};
+window.byStudent=(a,b)=>{const o=stuOrder(),num=k=>(+a[k]||1e9)-(+b[k]||1e9),name=String(a.name||'').trim().localeCompare(String(b.name||'').trim(),undefined,{sensitivity:'base'})||String(a.father||'').trim().localeCompare(String(b.father||'').trim(),undefined,{sensitivity:'base'});
  return o==='roll'?num('roll')||name:o==='adm'?String(a.adm||'').localeCompare(String(b.adm||''),undefined,{numeric:true}):name||num('roll')};
 const HUE=['#0d5c46','#c2850c','#1565a8','#8e3b7a','#b4472e','#2f7d32'];
 const getLS=k=>{try{return localStorage.getItem(k)}catch{return null}},setLS=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};

@@ -91,7 +91,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
   m.innerHTML=`<div class="box noprint"><input id="q" placeholder="Search name, father, admission or roll no">
   <select id="so" title="Sort order"><option value="name">Sort: Name A–Z</option><option value="roll">Sort: Roll number</option><option value="adm">Sort: Admission number</option></select> <select id="fc">${opts(S.classes.map(c=>c.name),'','All classes')}</select> <input id="fs" placeholder="Section" size="6">
   <select id="fq">${opts(CHOICES.quota,'','All quotas')}</select> <select id="ft">${opts(CHOICES.transport,'','Transport: all')}</select> <select id="fx">${opts(CHOICES.status,'Active','All statuses')}</select>
-  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p>${me.role==='admin'?'<p><button id="sa">Select all</button> <button id="sn">Clear selection</button> <button id="ds" class="go danger" disabled>Delete selected</button> <button id="rz" class="go danger">Reset ALL student data</button></p>':''}</div><div class="box" id="res"></div>`;
+  <p>${staff?'<button class="go" id="add">Add student</button> <label>Import Excel <input type="file" id="im" accept=".xlsx,.xls,.csv"></label> <button id="tp">Blank template</button> <button id="rn">Arrange roll numbers</button> <label>Upload photos <input type="file" id="ph" accept="image/*" multiple></label> ':''}<button id="cp">کلاس پروفائل / Class profile</button> <button id="ex">Export Excel</button> <button id="pr">Print / PDF</button> <button id="re">Refresh</button></p>${me.role==='admin'?'<p><button id="sa">Select all</button> <button id="sn">Clear selection</button> <button id="ds" class="go danger" disabled>Delete selected</button> <button id="rz" class="go danger">Reset ALL student data</button></p>':''}</div><div class="box" id="res"></div>`;
   const $=s=>m.querySelector(s);let shown=[],limit=50;const admin=me.role==='admin',sel=new Set();
   $('#so').value=stuOrder();
   const count=()=>{if(admin){$('#ds').textContent=`Delete selected (${sel.size})`;$('#ds').disabled=!sel.size}};
@@ -99,7 +99,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
     .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||byStudent(a,b));
-   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s data-p="${esc(r.adm)}">${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
+   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Roll</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.roll||'')}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s data-p="${esc(r.adm)}">${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
    $('#res').querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.s):sel.delete(c.dataset.s);count()});count();
    cardify($('#res table'));
    // load a photo only when its row comes on screen
@@ -107,7 +107,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
    $('#res').querySelectorAll('s[data-p]').forEach(s=>seen.observe(s));const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
   };
-  m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=()=>{sel.clear();draw()});m.querySelectorAll('select').forEach(e=>e.onchange=()=>{if(e.id==='so')try{localStorage.setItem('stuOrder',e.value)}catch{}sel.clear();draw()});
+  m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=()=>{sel.clear();draw()});m.querySelectorAll('select').forEach(e=>e.onchange=()=>{if(e.id==='so')try{localStorage.setItem('rollOrder',e.value)}catch{}sel.clear();draw()});
   if(admin){
    $('#sa').onclick=()=>{shown.forEach(r=>sel.add(r.adm));draw()};$('#sn').onclick=()=>{sel.clear();draw()};
    $('#ds').onclick=async()=>{const adms=[...sel];if(await ask(`Permanently delete ${adms.length} selected student(s) with their photos? Type DELETE to confirm.`,{input:true,danger:true})!=='DELETE')return;
@@ -119,7 +119,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
   $('#cp').onclick=()=>classProfile().catch(fail);
   $('#ex').onclick=()=>excel(shown,'students.xlsx');$('#pr').onclick=async()=>{limit=Infinity;draw();say('Loading photos…');await Promise.all([...$('#res').querySelectorAll('s[data-p]')].map(s=>thumb(db,s)));print()};
   $('#re').onclick=()=>{clearCache();pics.clear();cache=null;students(m,{db,S,me,esc,say,fail}).catch(fail)};
-  if(staff){$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail);
+  if(staff){$('#rn').onclick=()=>arrange($('#fc').value,$('#fs').value).catch(fail);$('#add').onclick=()=>form();$('#tp').onclick=()=>excel([],'student-template.xlsx');$('#im').onchange=e=>preview(e.target.files[0]).catch(fail);
    $('#ph').onchange=async e=>{const files=[...e.target.files],missed=[];let n=0;
     const pool=cache.filter(x=>(!$('#fc').value||norm(x.cls)===norm($('#fc').value))&&(!$('#fs').value||norm(x.sec)===norm($('#fs').value)));
     const found=[],taken=new Set();
@@ -162,7 +162,26 @@ export async function students(m,{db,S,me,esc,say,fail}){
   const old=good.filter(r=>cache.some(x=>x.adm===r.adm)).length;
   m.innerHTML=`<div class="box"><h3>Import preview</h3><p>${good.length-old} new, ${old} to update, ${bad.length} with errors (these will be skipped).</p><p>${bad.slice(0,50).map(esc).join('<br>')}</p><button class="go" id="ok" ${good.length?'':'disabled'}>Save ${good.length} students</button> <button id="no">Cancel</button></div>`;
   m.querySelector('#no').onclick=list;
-  m.querySelector('#ok').onclick=async e=>{e.target.disabled=true;try{await save(good);say('Import complete');list()}catch(x){cache=null;fail(x)}};
+  m.querySelector('#ok').onclick=async e=>{e.target.disabled=true;try{giveRolls(good);await save(good);say('Import complete');list()}catch(x){cache=null;fail(x)}};
+ }
+
+ const sameClass=(a,b)=>a.cls===b.cls&&norm(a.sec)===norm(b.sec)&&(a.status||'Active')==='Active';
+ // a new student without a roll number gets the next free one in the class
+ function giveRolls(list){const used=[...cache];
+  for(const c of list){const old=cache.find(x=>x.adm===c.adm);
+   if(!c.roll&&!old?.roll&&(c.status||old?.status||'Active')==='Active'){const d={...old,...c};c.roll=String(Math.max(0,...used.filter(x=>sameClass(x,d)).map(x=>+x.roll||0))+1)}
+   used.push({...old,...c})}}
+ async function arrange(cls,sec){
+  if(!cls)return say('First choose a class (and section) from the list above');
+  const rows=cache.filter(r=>r.cls===cls&&(!sec||norm(r.sec)===norm(sec))&&(r.status||'Active')==='Active');
+  if(!rows.length)return say('No students in this class');
+  if(new Set(rows.map(r=>norm(r.sec))).size>1)return say('Type the section too');
+  const how=await ask(`Give roll numbers 1 to ${rows.length} to class ${cls} ${sec}. Type NAME to arrange A–Z, or ROLL to keep the present order and only close gaps and repeats.`,{input:true});
+  const w=String(how||'').trim().toUpperCase();if(w!=='NAME'&&w!=='ROLL')return;
+  const txt=(a,b)=>String(a||'').trim().localeCompare(String(b||'').trim(),undefined,{sensitivity:'base'});
+  rows.sort((a,b)=>(w==='ROLL'?(+a.roll||1e9)-(+b.roll||1e9):0)||txt(a.name,b.name)||txt(a.father,b.father));
+  for(let i=0;i<rows.length;i+=100){const b=writeBatch(db),part=rows.slice(i,i+100);part.forEach((r,j)=>b.set(doc(db,'students',idOf(r.adm)),{roll:String(i+j+1)},{merge:true}));await b.commit();part.forEach((r,j)=>r.roll=String(i+j+1))}
+  clearCache();say('Roll numbers arranged');list();
  }
 
  function profile(r){
@@ -185,7 +204,8 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const c=check(Object.fromEntries(new FormData(e.target)));
    if(typeof c==='string')return say(c);
    if(!r){try{if((await getDoc(doc(db,'students',idOf(c.adm)))).exists())return say('This admission number already exists')}catch(x){return fail(x)}}
-   try{await save([c]);say('Saved');list()}catch(x){fail(x)}};
+   if(c.roll&&cache.some(x=>x.adm!==c.adm&&sameClass(x,c)&&+x.roll===+c.roll))return say('Roll number '+c.roll+' is already used in this class');
+   try{giveRolls([c]);await save([c]);say('Saved');list()}catch(x){fail(x)}};
  }
  list();
 }
