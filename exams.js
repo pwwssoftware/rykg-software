@@ -163,7 +163,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const paper=()=>e.papers.find(p=>p.s===a.querySelector('#sub').value);
   const title=`${e.name} ${e.session}`,cls=`Class ${cl(e.cls,e.sec)}`;
   const dated=e.papers.filter(p=>p.date);
-  const sheetRows=()=>table(['Date','Time','Paper'],dated.map(p=>[p.date,p.time,p.s]));
+  const sheetRows=()=>table(['Date','Day','Time','Paper'],(e.sheet||dated.map(p=>({...p,p:p.s}))).map(r=>[String(r.date||'').split('-').reverse().join('-'),r.day||(r.date?new Date(r.date).toLocaleDateString('en-GB',{weekday:'long'}):''),r.time,r.p]));
   on('#mk',()=>entry(e,paper().s));
   if(!boss)a.querySelectorAll('#pm,#at,#ds,#sl,#ed,#lk').forEach(x=>(x.closest('label')||x).remove());
   on('#aw',async()=>{const l=await roster(e);show(head(`Award List of ${title}`,`${cls}   Subject: ${paper().s}   Total: ${paper().total}   Teacher: ${paper().teacher||'________'}`)+table(['Roll No','Student Name','Father Name','Obj. Marks','Sub. Marks','Obt. Marks','Rechecked'],l.map(s=>[s.roll,s.name,s.father,'','','','']))+sign('Sub. Teacher','Checked by','Principal'))});

@@ -81,8 +81,9 @@ export function flow(m,c){
    body.querySelector('[data-grp]').onclick=()=>import('./groups.js').then(x=>x.groups($('#res'),{db,S,esc,say,fail})).catch(fail);
    pick('Choose a class to set its subjects, teachers and class incharge.',e=>c.edit(e).catch(fail));
   }
-  if(step===3)subtabs(['Set dates and total marks','Print papers'],[
-   ()=>settings('sheet'),
+  if(step===3)subtabs(['Import date sheet','Total marks','Print papers'],[
+   p=>import('./datesheet.js').then(x=>x.importBox(p,{db,S,all,k,esc,say,fail,addClasses:c.addClasses,done:()=>open(k,3)})).catch(fail),
+   ()=>{m.querySelector('#body').insertAdjacentHTML('beforeend','<style data-tm>details.box th:nth-child(n+3),details.box td:nth-child(n+3){display:none}</style>');settings('sheet')},
    p=>pick('Date sheet, roll number slips, attendance sheet and award list.',e=>show(e,['aw','at','ds','sl']),p)]);
   if(step===4)marks(k,l,body).catch(fail);
   if(step===5)subtabs(['Class result','Reports','School summary'],[
