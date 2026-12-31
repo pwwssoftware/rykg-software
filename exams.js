@@ -166,7 +166,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const sheetRows=()=>table(['Date','Day','Time','Paper'],(e.sheet||dated.map(p=>({...p,p:p.s}))).map(r=>[String(r.date||'').split('-').reverse().join('-'),r.day||(r.date?new Date(r.date).toLocaleDateString('en-GB',{weekday:'long'}):''),r.time,r.p]));
   on('#mk',()=>entry(e,paper().s));
   if(!boss)a.querySelectorAll('#pm,#at,#ds,#sl,#ed,#lk').forEach(x=>(x.closest('label')||x).remove());
-  on('#aw',async()=>{const l=await roster(e);show(head(`Award List of ${title}`,`${cls}   Subject: ${paper().s}   Total: ${paper().total}   Teacher: ${paper().teacher||'________'}`)+table(['Roll No','Student Name','Father Name','Obj. Marks','Sub. Marks','Obt. Marks','Rechecked'],l.map(s=>[s.roll,s.name,s.father,'','','','']))+sign('Sub. Teacher','Checked by','Principal'))});
+  on('#aw',async()=>{const l=(await takers(e,paper().s,await roster(e))).list;show(head(`Award List of ${title}`,`${cls}   Subject: ${paper().s}   Total: ${paper().total}   Teacher: ${paper().teacher||'________'}`)+table(['Roll No','Student Name','Father Name','Obj. Marks','Sub. Marks','Obt. Marks','Rechecked'],l.map(s=>[s.roll,s.name,s.father,'','','','']))+sign('Sub. Teacher','Checked by','Principal'))});
   on('#at',async()=>{const l=await roster(e);show(head(`${e.cls} Class Attendance Sheet – ${title}`,`${cls}   No. of Students: ${l.length}   Incharge: ${e.incharge}`)+table(['Roll No','Student Name','Father Name',...(dated.length?dated:e.papers).map(p=>`${p.s} ${p.date}`)],l.map(s=>[s.roll,s.name,s.father,...(dated.length?dated:e.papers).map(()=>'')])),true)});
   on('#ds',()=>show(head(`Date Sheet – ${title}`,cls)+sheetRows()+sign('Exam Incharge','Principal')));
   on('#sl',async()=>{const l=await roster(e);show(l.map((s,i)=>`<div style="border:1px solid #000;padding:8px;margin-bottom:10px;break-inside:avoid">${head('Roll Number Slip – '+title,cls)}<p>Roll No: <b>${esc(s.roll)}</b> &nbsp; Name: ${esc(s.name)} &nbsp; Father: ${esc(s.father)}</p>${sheetRows()}</div>`).join(''))});
@@ -211,12 +211,22 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   let[list,snap]=await Promise.all([roster(e),getDocs(query(collection(db,'examMarks'),where('examId','==',e.id),where('cls','==',e.cls),where('sec','==',e.sec),where('subject','==',subject)))]);
   list=[...list];
   const old=snap.docs[0]?.data().marks||{},b=m.querySelector('#res');
-  // group classes: only the students who take this subject (no group yet = still shown)
-  const G=(await getDoc(doc(db,'groups','setup'))).data();
-  if(G?.on.includes(e.cls)){const map=(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+e.cls+'_'+e.sec)))).data()?.map||{};
-   const sid=snapIds[e.cls+'|'+e.sec];
-   for(let i=list.length-1;i>=0;i--){const g=G.list.find(x=>x.id===map[sid.get(list[i])]?.g);if(g&&![...g.comp,...g.el].includes(subject))list.splice(i,1)}}
+  const t=await takers(e,subject,list);list=t.list;
   (await import('./marksentry.js')).marksEntry(b,{db,e,subject,p,id,list,old,me,esc,say,fail});
+  if(t.note)b.insertAdjacentHTML('afterbegin',`<p class="noprint" style="color:#b00"><b>${esc(t.note)}</b></p>`);
+ }
+
+ // group classes: only the students whose group has this subject
+ async function takers(e,subject,list){
+  const G=(await getDoc(doc(db,'groups','setup'))).data();
+  if(!G?.on.includes(e.cls))return{list,note:''};
+  const map=(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+e.cls+'_'+e.sec)))).data()?.map||{},sid=snapIds[e.cls+'|'+e.sec];
+  const n=x=>String(x).toLowerCase().replace(/[^a-z0-9]/g,''),has=g=>[...g.comp,...g.el].some(x=>n(x)===n(subject));
+  const gs=G.list.filter(g=>g.cls===e.cls),groupOf=s=>gs.find(g=>g.id===map[sid.get(s)]?.g);
+  // a subject that only some groups take: a student with no group is left out
+  const some=gs.some(has)&&!gs.every(has),none=list.filter(s=>!groupOf(s)).length;
+  return{list:list.filter(s=>{const g=groupOf(s);return g?has(g):!some}),
+   note:!none?'':some?`${none} student(s) have no group and are not listed. Set them under Subjects → Subject groups → Students' choices.`:`${none} student(s) have no group yet.`};
  }
 
  function create(){
@@ -238,19 +248,23 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const tt=await getDoc(doc(db,'timetable','main')).then(d=>d.data(),()=>null)||(await import('./tt-core.js')).DEF;
   const names=[...new Set([...tt.teachers.map(t=>t.short),...e.papers.map(p=>p.teacher).filter(Boolean)])].sort();
   const inp=(k,v,type='text',x='')=>`<input data-k="${k}" type="${type}" value="${esc(v??'')}" ${x}>`;
-  const row=p=>`<tr><td><select data-k="s">${[...new Set([...SUBJECTS,p.s])].map(j=>`<option ${j===p.s?'selected':''}>${esc(j)}</option>`).join('')}</select></td><td>${inp('total',p.total,'number','min="1" required')}</td><td>${inp('date',p.date,!p.date||/^\d{4}-\d\d-\d\d$/.test(p.date)?'date':'text')}</td><td>${inp('time',p.time,'text','placeholder="9:00 – 12:00"')}</td><td>${inp('teacher',p.teacher,'text','list="tn" placeholder="Select or type"')}</td><td><button type="button" class="rm" aria-label="Remove">✕</button></td></tr>`;
+  const row=p=>`<tr><td>${inp('s',p.s,'text','list="subs" placeholder="Select or type" required size="14"')}</td><td>${inp('total',p.total,'number','min="1" required')}</td><td>${inp('date',p.date,!p.date||/^\d{4}-\d\d-\d\d$/.test(p.date)?'date':'text')}</td><td>${inp('time',p.time,'text','placeholder="9:00 – 12:00"')}</td><td>${inp('teacher',p.teacher,'text','list="tn" placeholder="Select or type"')}</td><td><button type="button" class="rm" >✕ Remove</button></td></tr>`;
   b.innerHTML=`<form><h3>Exam setup – ${esc(e.name+' – Class '+cl(e.cls,e.sec))}</h3><div class="two"><label>Class teacher <input id="in" value="${esc(e.incharge)}" list="tn"></label><label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label><label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label></div>
-  <p>Date and time make the <b>Date sheet</b>. Subject teacher appears on the result statement, award list and teacher evaluation.</p><datalist id="tn">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <p>Date and time make the <b>Date sheet</b>. Subject teacher appears on the result statement, award list and teacher evaluation.</p><datalist id="subs">${SUBJECTS.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><datalist id="tn">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <div style="overflow-x:auto"><table class="setup"><thead><tr><th>Subject</th><th>Total marks</th><th>Paper date</th><th>Time</th><th>Subject teacher</th><th></th></tr></thead><tbody>${e.papers.map(row).join('')}</tbody></table></div>
   <div class="bar"><button type="button" id="add">+ Add subject</button> <button class="go">Save setup</button></div></form>`;
   const body=b.querySelector('tbody'),v=id=>b.querySelector(id).value;
   body.onclick=ev=>{if(ev.target.classList.contains('rm'))ev.target.closest('tr').remove()};
-  b.querySelector('#add').onclick=()=>body.insertAdjacentHTML('beforeend',row({s:SUBJECTS[0],total:100}));
+  b.querySelector('#add').onclick=()=>body.insertAdjacentHTML('beforeend',row({s:'',total:100}));
   b.querySelector('form').onsubmit=async ev=>{ev.preventDefault();
-   const papers=[...body.rows].map(tr=>{const p={};tr.querySelectorAll('[data-k]').forEach(x=>p[x.dataset.k]=x.value.trim());p.total=+p.total;return p});
+   const papers=[...body.rows].map(tr=>{const p={};tr.querySelectorAll('[data-k]').forEach(x=>p[x.dataset.k]=x.value.trim());p.total=+p.total;return{...e.papers.find(o=>o.s===p.s),...p}});
    if(!papers.length||new Set(papers.map(p=>p.s)).size!==papers.length)return say('Add each subject only once');
    const d={incharge:v('#in').trim(),pass:+v('#pa'),allow:+v('#al'),papers};
-   try{await setDoc(doc(db,'exams',e.id),d,{merge:true});Object.assign(e,d);say('Saved')}catch(x){fail(x)}};
+   try{
+    // marks are stored under the subject name, so warn before a marked subject is removed or renamed
+    const gone=(await getDocs(query(collection(db,'examMarks'),where('examId','==',e.id)))).docs.map(x=>x.data().subject).filter(s=>e.papers.some(p=>p.s===s)&&!papers.some(p=>p.s===s));
+    if(gone.length&&!await ask(`Marks are already entered for ${gone.join(', ')}. If you remove or rename it, those marks will not show in the result. Continue?`,{danger:true}))return;
+    await setDoc(doc(db,'exams',e.id),d,{merge:true});Object.assign(e,d);say('Saved')}catch(x){fail(x)}};
  }
 
  function reports(){

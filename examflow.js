@@ -79,7 +79,7 @@ export function flow(m,c){
   if(step===2){
    body.innerHTML='<p><button data-grp>Subject groups (Science, Arts …)</button></p>';
    body.querySelector('[data-grp]').onclick=()=>import('./groups.js').then(x=>x.groups($('#res'),{db,S,esc,say,fail})).catch(fail);
-   pick('Choose a class to set its subjects, teachers and class incharge.',e=>c.edit(e).catch(fail));
+   pick('✏️ Choose a class to edit, add or remove its subjects, then press Save setup.',e=>c.edit(e).then(()=>$('#res').scrollIntoView()).catch(fail));
   }
   if(step===3)subtabs(['Import date sheet','Total marks','Print papers'],[
    p=>import('./datesheet.js').then(x=>x.importBox(p,{db,S,all,k,esc,say,fail,addClasses:c.addClasses,done:()=>open(k,3)})).catch(fail),
