@@ -170,7 +170,7 @@ function render(){
  app.classList.toggle('mini',getLS('mini')==='1');app.innerHTML=`<header><button id="mn" aria-label="Menu">${ico('menu')}</button>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1>${esc(S.name)}</h1>${page==='home'?'':`<span>${esc(me.name)} (${rn(me.role)})</span>`}<button id="dm" title="Dark mode" aria-label="Dark mode">${ico('moon')}</button><button id="rf" title="Refresh" aria-label="Refresh">${ico('refresh-cw')}</button><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
- app.classList.add('in');setLS('logo',S.logo||'');setLS('school',schoolName());
+ app.classList.add('in');setLS('logo',S.logo||'');setLS('school',[schoolName(),S.city??'Rahim Yar Khan'].filter(Boolean).join(', '));
  $('#mn').onclick=()=>setLS('mini',app.classList.toggle('mini')?'1':'0');queueMicrotask(icons);
  $('#dm').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;setLS('theme',t)};
  $('#out').onclick=()=>{page='home';signOut(auth)};
@@ -179,7 +179,7 @@ function render(){
  if(page==='home'){
   const office=['admin','office'].includes(me.role),now=new Date(),h=now.getHours();
   const k=(label,val,c,id='')=>`<div class="kpi" style="--c:${c}">${label}<b ${id?`id="${id}"`:''}>${val}</b></div>`;
-  m.innerHTML=`<div class="hero"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}</h2>${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Session ${esc(S.year)}</div>
+  m.innerHTML=`<div class="hero"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}</h2><div style="font-size:18px;font-weight:700">${esc([schoolName(),S.city??'Rahim Yar Khan'].filter(Boolean).join(', '))}</div>${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Session ${esc(S.year)}</div>
   <div class="tiles4">${office?k('Students','…',HUE[0],'k1')+k('Staff','…',HUE[2],'k2')+k('Staff present today','…',HUE[1],'k3'):''}${k('Classes',S.classes.length,HUE[3])}</div>
   <div class="dash">${visible().map((x,n)=>`<button data-g="${esc(x.id)}" style="--c:${HUE[n%6]}">${ico(IC[x.id]||'folder')}${esc(x.e)}</button>`).join('')}</div>`;
   m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{page=b.dataset.g;render()});
