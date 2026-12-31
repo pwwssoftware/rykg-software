@@ -106,20 +106,35 @@ export async function website(m,{db,S,esc,say,fail}){
   const keys=[...new Set(all.filter(e=>!e.hidden).map(e=>e.session+'|'+e.name))];
   sel.innerHTML='<option value="">Select exam</option>'+keys.map(k=>`<option value="${esc(k)}">${esc(k.split('|').reverse().join(' – '))}</option>`).join('');
   btn.onclick=async()=>{const k=sel.value;if(!k)return say('Select an exam');if(!await ask('Publish this result on the public website?'))return;
-   run(btn,async()=>{const[session,exam]=k.split('|'),docs=[],classes=[];
+   run(btn,async()=>{const[session,exam]=k.split('|'),docs=[],classes=[],skipped=[];
+    // classes 9 to 12: each student sits only the subjects of the group chosen for him or her
+    const G=(await getDoc(doc(db,'groups','setup'))).data();
     for(const e of all.filter(e=>!e.hidden&&e.session===session&&e.name===exam)){
      const many=(S.classes.find(c=>c.name===e.cls)?.sections||'').split(',').filter(x=>x.trim()).length>1,label=many?`${e.cls} ${e.sec}`:e.cls;
-     const list=(await getDocs(collection(db,'students'))).docs.map(d=>d.data()).filter(s=>s.cls===e.cls&&s.sec===e.sec&&(s.status||'Active')==='Active');
+     const on=G?.on.includes(e.cls),ids=new Map();
+     const map=on?(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+e.cls+'_'+e.sec)))).data()?.map||{}:{};
+     const list=(await getDocs(collection(db,'students'))).docs.map(d=>{const s=d.data();ids.set(s,d.id);return s}).filter(s=>s.cls===e.cls&&s.sec===e.sec&&(s.status||'Active')==='Active');
      const marks={};(await getDocs(collection(db,'examMarks'))).docs.map(d=>d.data()).filter(x=>x.examId===e.id).forEach(x=>marks[x.subject]=x.marks);
      const rows=[];
-     list.forEach(s=>{let got=0,max=0,failed=0,missing=false;const subs=e.papers.map(p=>{const v=marks[p.s]?.[s.adm];if(v===undefined||v==='')missing=true;const n=v==='A'?0:+v||0;got+=n;max+=p.total;if(n/p.total*100<e.pass)failed++;return{s:p.s,total:p.total,v:v??'',...mark(v,p.total,p.total*e.pass/100,grade,'F')}});
-      if(missing||!max||!String(s.roll||'').trim())return;const pc=got/max*100,pass=failed<=e.allow&&pc>=e.pass;
-      rows.push({adm:s.adm,bform:s.bform,count:list.length,teacher:e.incharge||'',name:s.name,father:s.father||'',cls:label,roll:String(s.roll).trim(),subs,got,max,pc:pc.toFixed(2),result:pass?'Pass':'Fail',grade:pass?grade(pc):'F',pos:'-'})});
-     const top=[...new Set(rows.filter(r=>r.result==='Pass').map(r=>r.got).sort((a,b)=>b-a))];
-     const best=top.length&&rows.find(r=>r.result==='Pass'&&r.got===top[0]).pc;
-     rows.forEach(r=>{r.top=best||'';r.remark=REMARK[r.grade]||'';if(r.result==='Pass')r.pos=ord(top.indexOf(r.got)+1);docs.push(r)});
+     let noGroup=0,noMarks=0,noRoll=0;
+     list.forEach(s=>{const g=on?G.list.find(x=>x.id===map[ids.get(s)]?.g):null;if(on&&!g){noGroup++;return}
+      const own=g?e.papers.filter(p=>[...g.comp,...g.el].some(x=>subName(x)===subName(p.s))):e.papers;
+      let got=0,max=0,failed=0,missing=false;const subs=own.map(p=>{const v=marks[p.s]?.[s.adm];if(v===undefined||v==='')missing=true;const n=v==='A'?0:+v||0;got+=n;max+=p.total;if(n/p.total*100<e.pass)failed++;return{s:p.s,total:p.total,v:v??'',...mark(v,p.total,p.total*e.pass/100,grade,'F')}});
+      if(missing||!max){noMarks++;return}if(!String(s.roll||'').trim()){noRoll++;return}
+      const pc=got/max*100,pass=failed<=e.allow&&pc>=e.pass;
+      rows.push({group:g?.id||'',adm:s.adm,bform:s.bform,count:list.length,teacher:e.incharge||'',name:s.name,father:s.father||'',cls:label,roll:String(s.roll).trim(),subs,got,max,pc:pc.toFixed(2),result:pass?'Pass':'Fail',grade:pass?grade(pc):'F',pos:'-'})});
+     // positions and top marks are separate for each group
+     for(const k of new Set(rows.map(r=>r.group))){const same=rows.filter(r=>r.group===k),passed=same.filter(r=>r.result==='Pass');
+      const top=[...new Set(passed.map(r=>r.got))].sort((a,b)=>b-a),best=top.length?passed.find(r=>r.got===top[0]).pc:'';
+      same.forEach(r=>{delete r.group;r.top=best;r.remark=REMARK[r.grade]||'';if(r.result==='Pass')r.pos=ord(top.indexOf(r.got)+1);docs.push(r)})}
+     const why=[noGroup&&`${noGroup} without a subject group`,noMarks&&`${noMarks} with missing marks`,noRoll&&`${noRoll} without a roll number`].filter(Boolean);
+     if(why.length)skipped.push(`${label}: ${why.join(', ')}`);
      if(rows.length)classes.push(label)}
-    return publish(session,exam,docs,classes,{school:S.name,city:S.city||'',address:S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan',contact:S.phone||'0685953318',email:W.email||'',left:S.logo||'',right:S.logo2||''})})};
+    const left=skipped.length?` Not included – ${skipped.join('; ')}.`:'';
+    if(!docs.length)throw new Error('Nothing to publish.'+left);
+    const note=await publish(session,exam,docs,classes,{school:S.name,city:S.city||'',address:S.address||'Labour Colony, Hussain Abad, Rahim Yar Khan',contact:S.phone||'0685953318',email:W.email||'',left:S.logo||'',right:S.logo2||''});
+    if(left)alert((note||'Published.')+left);
+    return note})};
  }
  // the list of published records is kept in a document only the admin can read
  const idsOf=async r=>r.ids||((await getDoc(doc(db,'website',r.index))).data()?.ids)||[];
