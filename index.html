@@ -162,7 +162,7 @@ function login(){
  $('form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(fail)};
  $('#fp').onclick=()=>$('#em').value&&noEmail(toEmail($('#em').value))?say('Ask the admin for a new login'):$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
-const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me.role)));
+const visible=()=>S.tabs.filter(x=>x.on&&(me.role==='admin'||x.roles.includes(me.role)&&(!me.tabs||me.tabs.includes(x.id))));
 
 function render(){
  dir();const admin=me.role==='admin';
@@ -221,6 +221,21 @@ const ticked=root=>[...root.querySelectorAll('[data-t]:checked')].map(x=>x.value
 const teachData=teach=>({teach,sections:[...new Set(teach.map(k=>k.split('|').slice(0,2).join('|')))]});
 const countTicks=root=>root.addEventListener('change',e=>{if(!e.target.matches('[data-t]'))return;const d=e.target.closest('details'),n=ticked(d).length;d.querySelector('summary span').textContent=n?'('+n+')':''});
 
+// admin chooses, for each user, which tabs and which student details are shown
+const HIDEABLE=[['bform','B-Form No'],['dob','Date of birth'],['doa','Admission date'],['phone','Contact number'],['address','Address'],['worker','Worker name'],['cnic','Worker CNIC'],['factory','Factory name'],['route','Bus route']];
+function permissions(m,list){
+ m.querySelectorAll('.usr tr').forEach((tr,i)=>{
+  if(!i)return tr.insertAdjacentHTML('beforeend','<th>Permissions</th>');
+  const u=list[i-1],td=tr.insertCell();if(!u)return;
+  if(u.role==='admin'){td.textContent='Everything';return}
+  const tabs=S.tabs.filter(x=>x.on&&x.roles.includes(u.role)),hide=u.hide||[];
+  const box=(kind,id,label,on)=>`<label style="display:block"><input type="checkbox" data-${kind}="${esc(id)}" ${on?'checked':''}> ${esc(label)}</label>`;
+  td.innerHTML=`<details><summary>Choose ▾</summary><b>Tabs to show</b>${tabs.map(x=>box('tb',x.id,x.e,!u.tabs||u.tabs.includes(x.id))).join('')||'<p>No tabs for this role.</p>'}<b>Student details to show</b>${HIDEABLE.map(([k,l])=>box('sf',k,l,!hide.includes(k))).join('')}<button class="go">Save</button></details>`;
+  td.querySelector('button').onclick=async()=>{
+   const data={tabs:[...td.querySelectorAll('[data-tb]:checked')].map(x=>x.dataset.tb),hide:[...td.querySelectorAll('[data-sf]:not(:checked)')].map(x=>x.dataset.sf)};
+   try{await setDoc(doc(db,'users',u.id),data,{merge:true});Object.assign(u,data);say('Permissions saved')}catch(x){fail(x)}};
+ });
+}
 async function users(m){
  const {SUBJECTS}=await import('./tests.js');
  const list=(await getDocs(collection(db,'users'))).docs.map(d=>({id:d.id,...d.data()}));
@@ -266,7 +281,7 @@ async function users(m){
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
    await setDoc(doc(db,'users',c.user.uid),{name,email,role,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
   catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
- cardify(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
+ permissions(m,list);cardify(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
  m.querySelectorAll('[data-n]').forEach(s=>s.onchange=()=>{const name=s.value.trim(),u=list.find(x=>x.id===s.dataset.n);if(!name){s.value=u.name;return}updateDoc(doc(db,'users',u.id),{name}).then(()=>{u.name=name;if(u.id===me.id)me.name=name;say('Name saved');render()}).catch(fail)});
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});

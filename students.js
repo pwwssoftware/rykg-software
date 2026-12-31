@@ -26,7 +26,8 @@ export async function students(m,{db,S,me,esc,say,fail}){
   if(staff)(await getDocs(collection(db,'studentPrivate'))).forEach(d=>priv[d.id]=d.data());
   cache=snap.docs.map(d=>({...d.data(),...priv[d.id]}));owner=me.id;
  }
- const fields=F.filter(f=>staff||!f[3]);
+ const hide=me.role==='admin'?[]:me.hide||[];
+ const fields=F.filter(f=>(staff||!f[3])&&!hide.includes(f[0]));
  const secs=c=>(S.classes.find(x=>x.name===c)?.sections||'').split(',').map(s=>s.trim()).filter(Boolean);
  const opts=(a,v,first)=>(first?`<option value="">${first}</option>`:'')+a.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
 
@@ -99,7 +100,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
     .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||byStudent(a,b));
-   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Roll</th><th>Adm No</th><th>Name</th><th>Father</th>${staff?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.roll||'')}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s data-p="${esc(r.adm)}">${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
+   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Roll</th><th>Adm No</th><th>Name</th><th>Father</th>${staff&&!hide.includes('cnic')?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.roll||'')}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s data-p="${esc(r.adm)}">${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff&&!hide.includes('cnic')?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
    $('#res').querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.s):sel.delete(c.dataset.s);count()});count();
    cardify($('#res table'));
    // load a photo only when its row comes on screen
@@ -197,7 +198,7 @@ export async function students(m,{db,S,me,esc,say,fail}){
  function form(r){
   const v=r||{status:'Active',gender:'Female'};
   m.innerHTML=`<form class="box fgrid"><h3>${r?'Edit':'Add'} student</h3>${F.map(([k,l,req])=>{const sec={cls:'Enrollment',name:'Student',worker:'Parent / worker',transport:'Transport & health'}[k];const c=k==='cls'?S.classes.map(x=>x.name):CHOICES[k];
-   return `${sec?`<h4>${sec}</h4>`:''}<label>${l}${req?' *':''}${c?`<select name="${k}" ${req?'required':''}>${opts(c,v[k],'Select')}</select>`:`<input name="${k}" value="${esc(v[k]||'')}" ${req?'required':''} ${k==='adm'&&r?'readonly':''} ${k==='doa'||k==='dob'?'placeholder="dd-mm-yyyy"':''}>`}</label>`}).join('')}
+   return `${sec?`<h4>${sec}</h4>`:''}<label ${hide.includes(k)?'hidden':''}>${l}${req?' *':''}${c?`<select name="${k}" ${req?'required':''}>${opts(c,v[k],'Select')}</select>`:`<input name="${k}" value="${esc(v[k]||'')}" ${req?'required':''} ${k==='adm'&&r?'readonly':''} ${k==='doa'||k==='dob'?'placeholder="dd-mm-yyyy"':''}>`}</label>`}).join('')}
   <div class="bar"><button class="go">Save</button> <button type="button" id="no">Cancel</button></div></form>`;
   m.querySelector('#no').onclick=list;
   m.querySelector('form').onsubmit=async e=>{e.preventDefault();
