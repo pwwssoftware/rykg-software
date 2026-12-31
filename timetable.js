@@ -1,7 +1,7 @@
 import {doc,getDoc,setDoc} from "./db.js";
-import {NP,buildTT,toMin,fmtT,DEF} from "./tt-core.js";
+import {parseCell,NP,buildTT,toMin,fmtT,DEF} from "./tt-core.js";
 
-export async function timetable(m,{db,me,esc,say,fail}){
+export async function timetable(m,{db,S,me,esc,say,fail}){
  const edit=['admin','timetable'].some(r=>rolesOf(me).includes(r)),ref=doc(db,'timetable','main');
  m.innerHTML='<div class="box load">Loading…</div>';
  const snap=await getDoc(ref),D=snap.exists()?snap.data():structuredClone(DEF);D.holidays??=[];
@@ -73,13 +73,37 @@ export async function timetable(m,{db,me,esc,say,fail}){
   if(edit){$('#ec').onclick=()=>editClass(0);$('#es').onclick=settings}
  }
 
+ // edit one class with drop-down lists; a period that is not changed keeps its saved text exactly
  function editClass(i){
   const c=D.classes[i]||{name:'',incharge:'',cells:[]},res=m.querySelector('#res');
+  const uniq=a=>[...new Set(a.filter(Boolean))],list=v=>String(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const opts=(a,v,first)=>`<option value="">${first}</option>`+uniq([...a,v]).map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+  // names from Settings
+  const classes=S.classes.flatMap(x=>{const k=list(x.sections);return k.length>1?k.map(y=>x.name+' '+y):[x.name]});
+  const set=String(S.classSubjects||'').split('\n').flatMap(l=>l.includes(':')?list(l.slice(l.indexOf(':')+1)):[]);
+  const subjects=uniq(set.length?set:['Eng','Urdu','Math','G. Sci','Comp.','Isl (C)','Isl (E)','P.S','Geo & Hist.','Phy','Che','Bio','G.K','N.Q','T.Q','H.Eco','Civics','Education','Eco.','Statistics']);
+  const teachers=D.teachers.map(t=>t.short);
+  const parts=txt=>parseCell(txt).map(e=>{const x=e.subject.match(/^(.*?)\s*\(\s*(\d\s*-\s*\d)\s*\)$/);return{s:x?x[1]:e.subject,d:x?x[2].replace(/\s/g,''):'',t:e.teacher}});
+  const row=(e={s:'',d:'',t:''})=>`<div data-e style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px"><select data-s aria-label="Subject">${opts(subjects,e.s,'Subject')}</select><select data-d aria-label="Days">${opts(['1-3','4-6'],e.d,'All days')}</select><select data-t aria-label="Teacher">${opts(teachers,e.t,'Teacher')}</select><button type="button" data-x title="Remove">✕</button></div>`;
   res.innerHTML=`<form class="fgrid"><label>Class <select id="ci">${D.classes.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="${D.classes.length}" ${i===D.classes.length?'selected':''}>+ New class</option></select></label>
-  <p>Format: <b>Eng: Shazia</b>. For certain days: <b>Math (1-3): Madiha, Bio (4-6): Yasmeen</b></p><label>Name <input id="cn" value="${esc(c.name)}" required></label> <label>Incharge <input id="in" value="${esc(c.incharge)}"></label>
-  ${P.map(p=>`<p>Period ${p}<input data-p="${p-1}" style="width:100%" value="${esc(c.cells[p-1]||'')}"></p>`).join('')}<button class="go">Save class</button> <button type="button" id="del">Delete class</button></form>`;
+  <label>Name <select id="cn" required>${opts(classes,c.name,'Select class')}</select></label> <label>Incharge <select id="in">${opts(teachers,c.incharge,'Select teacher')}</select></label>
+  ${P.map(p=>{const l=parts(c.cells[p-1]);return`<div data-p="${p-1}"><b>Period ${p}</b><div data-l>${(l.length?l:[undefined]).map(row).join('')}</div><button type="button" data-add>+ Add subject</button></div>`}).join('')}<button class="go">Save class</button> <button type="button" id="del">Delete class</button></form>`;
+  const changed=new Set(),mark=el=>{const p=el.closest('[data-p]');if(p)changed.add(+p.dataset.p)};
+  const form=res.querySelector('form');
+  form.onchange=e=>mark(e.target);
+  form.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+   if(b.dataset.add!==undefined)b.previousElementSibling.insertAdjacentHTML('beforeend',row());
+   else if(b.dataset.x!==undefined){mark(b);b.closest('[data-e]').remove()}};
   res.querySelector('#ci').onchange=e=>editClass(+e.target.value);
-  res.querySelector('form').onsubmit=e=>{e.preventDefault();D.classes[i]={...c,name:res.querySelector('#cn').value.trim(),incharge:res.querySelector('#in').value.trim(),cells:[...res.querySelectorAll('[data-p]')].map(x=>x.value.trim())};save()};
+  form.onsubmit=e=>{e.preventDefault();
+   const cells=[...c.cells];
+   for(let p=0;p<NP;p++){if(!changed.has(p)){cells[p]??='';continue}
+    const out=[];
+    for(const r of form.querySelectorAll(`[data-p="${p}"] [data-e]`)){const v=k=>r.querySelector(k).value,sub=v('[data-s]'),d=v('[data-d]'),t=v('[data-t]');
+     if(!sub){if(d||t)return say(`Period ${p+1}: select a subject`);continue}
+     out.push(sub+(d?` (${d})`:'')+(t?`: ${t}`:''))}
+    cells[p]=out.join(', ')}
+   D.classes[i]={...c,name:res.querySelector('#cn').value,incharge:res.querySelector('#in').value,cells};save()};
   res.querySelector('#del').onclick=async()=>{if(D.classes[i]&&await ask('Delete this class?',{danger:true})){D.classes.splice(i,1);save()}};
  }
  function settings(){

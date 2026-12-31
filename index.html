@@ -204,7 +204,7 @@ function render(){
  else if(PAGES[page]&&visible().some(x=>x.id===page))PAGES[page](m,{db,S,me,esc,say,fail}).catch(fail);
  else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);
  else if((page==='exams'&&visible().some(x=>x.id==='exams'))||page==='marks')exams(m,{db,S,me,esc,say,fail}).catch(fail);
- else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||page==='ttview')timetable(m,{db,me,esc,say,fail}).catch(fail);
+ else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||page==='ttview')timetable(m,{db,S,me,esc,say,fail}).catch(fail);
  else if(page==='groups'&&['admin','exam'].some(r=>rolesOf(me).includes(r)))import('./groups.js').then(x=>x.groups(m,{db,S,esc,say,fail})).catch(fail);
  else if(page==='settings'&&admin){settings(m);import('./backup.js').then(x=>x.backup(m,{db,say,fail})).catch(fail)}
  else if(page==='tabman'&&admin)tabman(m);
