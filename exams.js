@@ -220,7 +220,7 @@ export async function exams(m,{db,S,me,esc,say,fail}){
   const G=(await getDoc(doc(db,'groups','setup'))).data();
   if(!G?.on.includes(e.cls))return{list,note:''};
   const map=(await getDoc(doc(db,'groups',encodeURIComponent('choice_'+e.cls+'_'+e.sec)))).data()?.map||{},sid=snapIds[e.cls+'|'+e.sec];
-  has=g=>[...g.comp,...g.el].some(x=>subName(x)===subName(subject));
+  const has=g=>[...g.comp,...g.el].some(x=>subName(x)===subName(subject));
   const gs=G.list.filter(g=>g.cls===e.cls),groupOf=s=>gs.find(g=>g.id===map[sid.get(s)]?.g);
   // a subject that only some groups take: a student with no group is left out
   const some=gs.some(has)&&!gs.every(has),none=list.filter(s=>!groupOf(s)).length;
