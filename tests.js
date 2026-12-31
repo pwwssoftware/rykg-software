@@ -73,7 +73,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
   <label>Date<input type="date" id="dt" required value="${esc(t?.date||new Date().toLocaleDateString('en-CA'))}"></label>
   <label>Topic<input id="tp" value="${esc(t?.topic||'')}"></label>
   <label>Total marks<input type="number" id="tm" min="1" required value="${t?.total||''}"></label>
-  <p>Enter marks, or A for absent.</p>${note?`<p style="color:#b00"><b>${esc(note)}</b></p>`:''}<table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" required inputmode="decimal" value="${esc(t?.marks[s.adm]?.m??'')}"></td></tr>`).join('')}</table>
+  <p>Enter marks, or A for absent.</p>${note?`<p style="color:#b00"><b>${esc(note)}</b></p>`:''}<table>${list.map((s,i)=>`<tr><td>${esc(s.roll)}</td><td>${esc(s.name)}</td><td><input data-i="${i}" size="5" required inputmode="decimal" value="${esc(t?.marks[s.adm]?.m??'')}"> <button type="button" data-ab="${i}" title="Absent">A</button></td></tr>`).join('')}</table>
   <p><button class="go" ${list.length?'':'disabled'}>Save test</button> <button type="button" id="no">Cancel</button></p></form>`;
   m.querySelector('#no').onclick=home;
   m.querySelector('form').onsubmit=async e=>{e.preventDefault();
@@ -87,3 +87,7 @@ export async function tests(m,{db,S,me,esc,say,fail}){
  }
  home();
 }
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-ab]');if(!b)return;
+ const all=[...b.form.querySelectorAll('input[data-i]')],i=all.findIndex(x=>x.dataset.i===b.dataset.ab),x=all[i];
+ x.value=x.value.trim().toUpperCase()==='A'?'':'A';x.dispatchEvent(new Event('input',{bubbles:true}));
+ (all[i+1]||b.form.querySelector('.go')).focus()});

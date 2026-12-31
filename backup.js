@@ -1,6 +1,6 @@
 import * as fs from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {clearCache} from "./db.js";
-const ALL=['settings','users','students','studentPrivate','studentHistory','classInfo','groups','staff','staffAttendance','tests','exams','examMarks','timetable','replacements','feeConfig','feeBills','letters','messages','busRoutes','website'],PHOTOS=['studentPhotos','staffPhotos'];
+const ALL=['settings','users','students','studentPrivate','studentHistory','classInfo','groups','staff','staffAttendance','tests','exams','examMarks','timetable','replacements','papers','feeConfig','feeBills','letters','messages','busRoutes','website'],PHOTOS=['studentPhotos','staffPhotos'];
 export function backup(m,{db,say,fail}){
  m.insertAdjacentHTML('beforeend',`<div class="box"><h3>Backup</h3><p>Saves a file in the Downloads folder of this phone or PC. It contains CNIC and other private data, so keep it safe.</p>
  <label><input type="checkbox" id="bp" checked> Include photos</label> <button class="go" id="bk">Download backup</button><p><label>Restore from a backup file <input type="file" id="rs" accept=".json"></label></p><p id="bs"></p></div>`);
