@@ -34,10 +34,18 @@ export async function bus(m,{db,S,me,esc,say,fail}){
  function edit(r={},exists){
   const inp=(l,id,v,extra='')=>`<label>${l}<input id="${id}" value="${esc(v||'')}" ${extra}></label>`;
   m.innerHTML=`<form class="box fgrid"><h3>${exists?'Edit':'Add'} route</h3>${inp('Route name (same as in student records)','rn2',r.name,exists?'readonly':'required')}${inp('Bus number','bn2',r.bus)}${inp('Driver name','dn',r.driver)}${inp('Driver phone','dp',r.phone,'type="tel"')}${inp('Conductor / helper','cd2',r.helper)}${inp('Seats','se',r.seats,'type="number" min="1"')}
-  <label>Stops and pick-up times, one per line<textarea id="sp" rows="6">${esc(r.stops||'')}</textarea></label>
+  <label>Stops and pick-up times, one per line<textarea id="sp" rows="6">${esc(r.stops||'')}</textarea></label><button type="button" id="sample">Download sample Excel sheet</button>
   <div class="bar"><button class="go">Save</button> <button type="button" id="bk">Cancel</button>${exists?' <button type="button" id="del">Delete route</button>':''}</div></form>`;
   const v=id=>m.querySelector('#'+id).value.trim();
   m.querySelector('#bk').onclick=list;
+  document.getElementById('sample').onclick=()=>{
+   const ws=XLSX.utils.aoa_to_sheet([['Type stop names and times (like 7:15 AM). Then copy column D and paste it into "Stops and pick-up times".'],[],['Sr.','Stop name','Pick-up time','Copy this into the app']]);
+   const ex=[['Example Chowk','7:00 AM'],['Example Colony Gate','7:08 AM'],['Example Bazaar','7:15 AM']];
+   for(let n=0;n<30;n++){const row=n+4,[stop='',time='']=ex[n]||[],joined=stop?stop+' - '+time:'';
+    XLSX.utils.sheet_add_aoa(ws,[[n+1,stop,time]],{origin:'A'+row});
+    ws['D'+row]={t:'s',v:joined,f:`IF(B${row}="","",B${row}&IF(C${row}="",""," - "&IF(ISNUMBER(C${row}),TEXT(C${row},"hh:mm AM/PM"),C${row})))`}}
+   ws['!ref']='A1:D33';ws['!cols']=[{wch:6},{wch:32},{wch:14},{wch:46}];
+   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Route');XLSX.writeFile(wb,'bus_stops_sample.xlsx')};
   m.querySelector('form').onsubmit=async e=>{e.preventDefault();
    const x={name:v('rn2'),bus:v('bn2'),driver:v('dn'),phone:v('dp'),helper:v('cd2'),seats:v('se'),stops:v('sp')};
    if(!x.name)return say('Enter the route name');
