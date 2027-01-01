@@ -320,6 +320,36 @@ function userCards(t){
  @media screen and (max-width:1000px){table.usr tr{grid-template-columns:repeat(2,minmax(0,1fr))!important}table.usr td:nth-child(1),table.usr td:nth-child(3),table.usr td:nth-child(8){grid-column:1/-1}}
  #udu{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px}#udu b{flex-basis:100%}#udu label{display:inline-block!important;margin:0}
  </style>`)}
+// Users list in order: search, role filter, grouped by role, one short line each until opened
+const openUsers=new Set();
+function organizeUsers(t,list){
+ const rows=[...t.rows].slice(1),body=rows[0]?.parentNode;if(!body)return;
+ const bar=document.createElement('div');bar.className='ubar';
+ const roles=Object.keys(ROLES).filter(r=>list.some(u=>u.role===r));
+ if(list.some(u=>!ROLES[u.role]))roles.push('');
+ bar.innerHTML=`<input type="search" placeholder="Search name, email or ID" aria-label="Search users"><select aria-label="Role"><option value="all">All roles (${list.length})</option>${roles.map(r=>`<option value="${r}">${esc(r?rn(r):'No role')}</option>`).join('')}</select>`;
+ t.before(bar);
+ const groups=roles.map(r=>{const head=document.createElement('tr');head.className='gh';
+  const mine=list.map((u,i)=>({u,tr:rows[i]})).filter(x=>r?x.u.role===r:!ROLES[x.u.role]).sort((a,b)=>String(a.u.name).localeCompare(String(b.u.name)));
+  head.innerHTML=`<td>${esc(r?rn(r):'No role')} (${mine.length})</td>`;body.append(head);
+  mine.forEach(({u,tr})=>{const b=document.createElement('button');b.type='button';b.className='uopen';
+   const show=on=>{tr.classList.toggle('open',on);b.textContent=on?'Close ▴':'Open ▾';b.setAttribute('aria-expanded',on)};
+   show(openUsers.has(u.id));b.onclick=()=>{const on=!openUsers.has(u.id);openUsers[on?'add':'delete'](u.id);show(on)};
+   if(!u.active)tr.cells[0].insertAdjacentHTML('beforeend',' <small><b>(Disabled)</b></small>');
+   tr.cells[0].append(' ',b);body.append(tr)});
+  return{r,head,mine}});
+ const q=bar.querySelector('input'),sel=bar.querySelector('select');
+ q.oninput=sel.onchange=()=>{const f=q.value.trim().toLowerCase();groups.forEach(g=>{let n=0;
+  g.mine.forEach(({u,tr})=>{const ok=(sel.value==='all'||sel.value===g.r)&&`${u.name} ${u.email} ${u.emp||''}`.toLowerCase().includes(f);tr.hidden=!ok;n+=ok});g.head.hidden=!n})};
+ document.getElementById('ocss')||document.head.insertAdjacentHTML('beforeend',`<style id="ocss">
+ .ubar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ubar input{flex:1;min-width:200px}
+ table.usr tr[hidden]{display:none!important}
+ table.usr tr.gh{display:block!important;border:0;padding:0;margin:16px 0 8px;font-size:17px;font-weight:bold}
+ table.usr tr.gh td{background:none!important;padding:0!important}table.usr tr.gh td::before{display:none!important}
+ table.usr tr:not(.gh):not(.open){margin-bottom:6px;padding:6px}
+ table.usr tr:not(.gh):not(.open) td:nth-child(n+3){display:none!important}
+ </style>`);
+}
 function permissions(m,list){
  m.querySelectorAll('.usr tr').forEach((tr,i)=>{
   if(!i)tr.insertAdjacentHTML('beforeend','<th>Extra duties</th>');
@@ -388,7 +418,7 @@ async function users(m){
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
    await setDoc(doc(db,'users',c.user.uid),{name,email,role,duties,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
   catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
- permissions(m,list);cardify(m.querySelector('.usr'));userCards(m.querySelector('.usr'));roleMatrix(m.querySelector('form'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
+ permissions(m,list);cardify(m.querySelector('.usr'));userCards(m.querySelector('.usr'));organizeUsers(m.querySelector('.usr'),list);roleMatrix(m.querySelector('form'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
  m.querySelectorAll('[data-n]').forEach(s=>s.onchange=()=>{const name=s.value.trim(),u=list.find(x=>x.id===s.dataset.n);if(!name){s.value=u.name;return}updateDoc(doc(db,'users',u.id),{name}).then(()=>{u.name=name;if(u.id===me.id)me.name=name;say('Name saved');render()}).catch(fail)});
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});
