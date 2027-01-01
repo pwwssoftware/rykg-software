@@ -166,7 +166,7 @@ window.share=async(btn,el,name,phone,land)=>{const label=btn.textContent;try{btn
 let S=structuredClone(DEF), me, page='home', auth, db;
 const dir=()=>{document.documentElement.dir=lang==='ur'?'rtl':'ltr';document.documentElement.lang=lang};
 const fail=e=>{console.error(e);say('Failed: '+(e.code||e.message))};
-const save=async()=>{await setDoc(doc(db,'settings','school'),S);
+const save=async()=>{const{access,...rest}=S;await setDoc(doc(db,'settings','school'),rest,{merge:true});
 // copy the public details to the website; skipped if this user may not, or the website is not set up yet
 import('./db.js').then(x=>x.updateDoc(doc(db,'website','main'),{name:S.name,city:S.city??'Rahim Yar Khan',address:S.address||'',phone:S.phone||'',logo:S.logo||''})).catch(()=>{});say('Saved')};
 
@@ -178,6 +178,10 @@ function login(){
  $('#fp').onclick=()=>$('#em').value&&noEmail(toEmail($('#em').value))?say('Ask the admin for a new login'):$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
 const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles.some(r=>rolesOf(me).includes(r)&&!roleOff(r,'tab:'+x.id))&&(!me.tabs||me.tabs.includes(x.id))&&!(x.id==='students'&&(me.noact||[]).includes('classdata')&&!rolesOf(me).includes('office'))));
+
+const canMarks=()=>rolesOf(me).includes('classteacher')&&!roleOff('classteacher','tab:marks');
+const canView=()=>['teacher','classteacher'].some(r=>rolesOf(me).includes(r)&&!roleOff(r,'tab:ttview'));
+const canGroups=()=>rolesOf(me).includes('admin')||(rolesOf(me).includes('exam')&&!roleOff('exam','tab:exams'));
 
 // colour theme of the school; remembered on the device so the login page matches
 function scheme(){let t=S.theme;try{t?localStorage.setItem('scheme',t):t=localStorage.getItem('scheme')}catch(x){}document.documentElement.dataset.scheme=t||'emerald'}
@@ -195,7 +199,7 @@ function showHadith(){
 new MutationObserver(()=>{if(S&&me)showHadith()}).observe(document.getElementById('app'),{childList:true,subtree:true});
 function render(){
  dir();scheme();const admin=rolesOf(me).includes('admin');
- const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>['admin','office'].includes(r))?[]:[['myprofile','My profile']]),...(rolesOf(me).includes('classteacher')?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].some(r=>rolesOf(me).includes(r))?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(['admin','exam'].some(r=>rolesOf(me).includes(r))?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
+ const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>['admin','office'].includes(r))?[]:[['myprofile','My profile']]),...(canMarks()?[['marks','Exam marks']]:[]),...(canView()?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(canGroups()?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
  app.classList.toggle('mini',getLS('mini')==='1');app.innerHTML=`<header><button id="mn" aria-label="Menu">${ico('menu')}</button>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1 style="white-space:normal;line-height:1.2">${esc(schoolName())}<small style="display:block;font-size:.75em">${esc(S.city??'Rahim Yar Khan')}</small></h1>${page==='home'?'':`<span>${esc(me.name)} (${rn(me.role)})</span>`}<button id="dm" title="Dark mode" aria-label="Dark mode">${ico('moon')}</button><button id="rf" title="Refresh" aria-label="Refresh">${ico('refresh-cw')}</button><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
@@ -219,9 +223,9 @@ function render(){
  else if(page==='fees'&&visible().some(x=>x.id==='fees'))fees(m,{db,S,me,esc,say,fail}).catch(fail);
  else if(PAGES[page]&&visible().some(x=>x.id===page))PAGES[page](m,{db,S,me,esc,say,fail}).catch(fail);
  else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);
- else if((page==='exams'&&visible().some(x=>x.id==='exams'))||page==='marks')exams(m,{db,S,me,esc,say,fail}).catch(fail);
- else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||page==='ttview')timetable(m,{db,S,me,esc,say,fail}).catch(fail);
- else if(page==='groups'&&['admin','exam'].some(r=>rolesOf(me).includes(r)))import('./groups.js').then(x=>x.groups(m,{db,S,esc,say,fail})).catch(fail);
+ else if((page==='exams'&&visible().some(x=>x.id==='exams'))||(page==='marks'&&canMarks()))exams(m,{db,S,me,esc,say,fail}).catch(fail);
+ else if((page==='timetable'&&visible().some(x=>x.id==='timetable'))||(page==='ttview'&&canView()))timetable(m,{db,S,me,esc,say,fail}).catch(fail);
+ else if(page==='groups'&&canGroups())import('./groups.js').then(x=>x.groups(m,{db,S,esc,say,fail})).catch(fail);
  else if(page==='settings'&&admin){settings(m);import('./backup.js').then(x=>x.backup(m,{db,say,fail})).catch(fail)}
  else if(page==='tabman'&&admin)tabman(m);
  else m.innerHTML=`<div class="box">This section has no content yet.</div>`;
@@ -282,9 +286,9 @@ function roleMatrix(after){
  const cats=['teacher','classteacher','office','exam','timetable'];
  const group=(title,rows)=>`<tr><th colspan="${cats.length+1}" style="text-align:left">${title}</th></tr>`+rows.map(([item,label,can,invert])=>`<tr><td style="text-align:left">${esc(label)}</td>${cats.map(r=>!can||can.includes(r)?`<td><input type="checkbox" data-r="${r}" data-i="${esc(item)}" ${invert?'data-inv':''} ${roleOff(r,item)===!!invert?'checked':''} aria-label="${esc(label+' – '+rn(r))}"></td>`:'<td>—</td>').join('')}</tr>`).join('');
  const box=document.createElement('details');box.className='box';
- box.innerHTML=`<summary><b>Access check list by category</b></summary><p>Ticked = allowed. “—” means that category does not have the page. Admin always has everything.</p>
+ box.innerHTML=`<summary><b>Access check list by category</b></summary><p>Ticked = allowed. “—” means that category does not have the page. Admin always has everything. A user with more than one category gets a page if any one of them is ticked. The “Permissions” box of one user can still hide a page. Users see a change after pressing Refresh.</p>
  <div style="overflow-x:auto"><table style="text-align:center"><tr><th></th>${cats.map(r=>`<th>${esc(rn(r))}</th>`).join('')}</tr>
- ${group('Pages they can see',S.tabs.filter(x=>x.on&&x.roles.some(r=>cats.includes(r))).map(x=>['tab:'+x.id,x.e,x.roles]))}
+ ${group('Pages they can see',S.tabs.filter(x=>x.on&&x.roles.some(r=>cats.includes(r))).map(x=>['tab:'+x.id,x.e,x.roles]).concat([['tab:marks','Exam marks (entry)',['classteacher']],['tab:ttview','Time table (view)',['teacher','classteacher']]]))}
  ${group('Actions',ACTIONS.filter(([k])=>k!=='classdata').map(([k,l])=>['act:'+k,l]))}
  ${group('Student details they can see',HIDEABLE.map(([k,l])=>['sf:'+k,l,['classteacher','office']]))}
  ${group('Screen',[['wm','Show watermark',null,true]])}</table></div><p><button type="button" class="go">Save check list</button></p>`;
@@ -307,6 +311,14 @@ function userCards(t){
  table.usr input:not([type=checkbox]),table.usr select{width:100%!important;max-width:100%;box-sizing:border-box}
  table.usr input[type=checkbox]{width:auto!important}
  table.usr td button{margin:0 4px 4px 0}
+ table.usr tr{grid-template-columns:repeat(4,minmax(0,1fr))!important;align-items:stretch}
+ table.usr td{background:color-mix(in srgb,var(--ink) 5%,transparent)!important;border-radius:8px;padding:8px 10px!important}
+ table.usr td:nth-child(3){order:7;grid-column:span 2}
+ table.usr td:nth-child(6){order:8;grid-column:1/-1}
+ table.usr td:nth-child(7){order:5}
+ table.usr td:nth-child(8){order:6}
+ @media screen and (max-width:1000px){table.usr tr{grid-template-columns:repeat(2,minmax(0,1fr))!important}table.usr td:nth-child(1),table.usr td:nth-child(3),table.usr td:nth-child(8){grid-column:1/-1}}
+ #udu{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px}#udu b{flex-basis:100%}#udu label{display:inline-block!important;margin:0}
  </style>`)}
 function permissions(m,list){
  m.querySelectorAll('.usr tr').forEach((tr,i)=>{
