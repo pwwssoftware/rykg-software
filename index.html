@@ -30,6 +30,8 @@ table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid var(--li
 .cvg{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}.cvg p{display:grid;grid-template-columns:42% 1fr;margin:0;padding:4px 0;border-bottom:1px solid #ddd}.cvg span{color:#555}
 #utw{grid-column:1/-1}#utw details,dialog.pick details{margin-bottom:6px}#utw details label,dialog.pick details label{white-space:nowrap}#utw input[type=checkbox]{width:18px}[hidden]{display:none!important}
 dialog.pick{width:min(94vw,640px);max-height:88vh;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text)}
+@font-face{font-family:JameelNoori;src:local("Jameel Noori Nastaleeq"),local("Jameel Noori Nastaleeq Regular"),url("./jameel.ttf") format("truetype");font-display:swap}
+#had{font-family:JameelNoori,"Noto Nastaliq Urdu",serif;font-size:21px;line-height:2.4;width:100%}
 </style>
 <link rel="stylesheet" href="./theme.css">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -186,7 +188,7 @@ function showHadith(){
  const list=String(S.ahadith||'').split('\n').map(x=>x.trim()).filter(Boolean),hero=document.querySelector('#app .hero');
  if(!list.length||!hero||document.getElementById('hadith'))return;
  const d=document.createElement('div');d.id='hadith';d.className='box noprint';d.dir='rtl';d.lang='ur';
- d.style.cssText='text-align:center;border-top:4px solid var(--mark);font-size:20px;line-height:2.2;font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq",serif';
+ d.style.cssText='text-align:center;border-top:4px solid var(--mark);font-size:25px;line-height:2.4;font-family:JameelNoori,"Noto Nastaliq Urdu",serif';
  const h=document.createElement('b');h.textContent='خوش آمدید — آج کی حدیث';
  const t=document.createElement('div');t.textContent=list[turn%list.length];
  d.append(h,t);hero.after(d)}
@@ -345,17 +347,21 @@ async function users(m){
  $('#ucl').onchange=()=>{const d=[...form.querySelectorAll('[data-slot]')].find(x=>x.dataset.slot===$('#ucl').value);if(d)d.open=true};
  // Personal ID -> name from Staff, subjects and in-charge class from the time table
  let auto=[];
- $('#uid').onchange=async()=>{const emp=$('#uid').value.trim(),info=$('#uinfo');
+ $('#uid').onchange=()=>fill();
+ const fill=async pick=>{const emp=$('#uid').value.trim(),info=$('#uinfo');
   const boxes=[...form.querySelectorAll('[data-t]')],mark=(b,on)=>{if(b.checked===on)return false;b.checked=on;b.dispatchEvent(new Event('change',{bubbles:true}));return true};
   auto.forEach(b=>mark(b,false));auto=[];info.textContent='';if(!emp)return;
   try{const{fromTimetable}=await import('./ttlink.js');
-   const[p,r]=await Promise.all([getDoc(doc(db,'staff',encodeURIComponent(emp).replace(/\./g,'%2E'))),fromTimetable(db,emp,S,SUBJECTS)]);
+   const[p,r]=await Promise.all([getDoc(doc(db,'staff',encodeURIComponent(emp).replace(/\./g,'%2E'))),fromTimetable(db,emp,S,SUBJECTS,pick)]);
    if($('#uid').value.trim()!==emp)return;
    if(p.exists()&&!$('#un').value.trim())$('#un').value=p.data().name||'';
-   if(!r){info.textContent='This ID is not linked in the time table. Tick the subjects yourself.';return}
+   if(!r){// not linked: let the admin choose the teacher's name as written in the time table
+    const names=((await getDoc(doc(db,'timetable','main'))).data()?.teachers||[]).map(t=>t.short);
+    info.innerHTML=`This ID is not linked in the time table. Choose the teacher's name in the time table: <select id="utt"><option value="">Select</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select>`;
+    $('#utt').onchange=e=>{if(e.target.value)fill(e.target.value)};return}
    auto=boxes.filter(b=>r.teach.includes(b.value)&&mark(b,true));auto.forEach(b=>b.closest('details').open=true);
    if(teaches()){$('#ur').value=r.incharge.length?'classteacher':'teacher';$('#ucl').value=r.incharge[0]||'';showFields()}
-   info.textContent=`Time table: ${r.teach.length} subjects ticked.`+(r.missed.length?' Please tick yourself: '+r.missed.join(', '):'');
+   info.textContent=`Time table (${r.name}): ${r.teach.length} subjects ticked.`+(r.missed.length?' Please tick yourself: '+r.missed.join(', '):'');
   }catch(x){fail(x)}};
  form.onsubmit=async e=>{e.preventDefault();
   const role=$('#ur').value,emp=$('#uid').value.trim(),name=$('#un').value,duties=ticksOf($('#udu')).filter(r=>r!==role),[cls='',sec='']=picked().includes('classteacher')?$('#ucl').value.split('|'):[];

@@ -53,9 +53,13 @@ const NUM={one:'1',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'
 const classKey=s=>{const k=flat(s).replace(/^(\d+)(st|nd|rd|th)$/,'$1');return NUM[k]||k};
 
 // returns null when this Personal ID is not linked in the time table
-export async function fromTimetable(db,emp,S,subjects){
+export async function fromTimetable(db,emp,S,subjects,pick){
  const snap=await getDoc(doc(db,'timetable','main')),D=snap.exists()?snap.data():DEF;
- const t=D.teachers.find(x=>x.emp===emp);if(!t)return null;
+ let t=pick?D.teachers.find(x=>x.short===pick):D.teachers.find(x=>x.emp===emp);
+ // not linked yet: accept the time table name only if exactly one unlinked teacher matches the Staff name
+ if(!t){const p=(await getDoc(doc(db,'staff',encodeURIComponent(emp).replace(/\./g,'%2E')))).data(),full=words(p?.name||'');
+  const hit=D.teachers.filter(x=>!x.emp&&words(x.short).length&&words(x.short).every(w=>full.includes(w)));if(hit.length===1)t=hit[0]}
+ if(!t)return null;
  const teach=new Set(),missed=new Set(),incharge=[];
  D.classes.forEach(c=>{
   let cls=S.classes.find(x=>classKey(x.name)===classKey(c.name)),sec='';
