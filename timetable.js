@@ -87,7 +87,7 @@ export async function timetable(m,{db,S,me,esc,say,fail}){
   const teachers=D.teachers.map(t=>t.short);
   const parts=txt=>parseCell(txt).map(e=>{const x=e.subject.match(/^(.*?)\s*\(\s*(\d\s*-\s*\d)\s*\)$/);return{s:x?x[1]:e.subject,d:x?x[2].replace(/\s/g,''):'',t:e.teacher}});
   const row=(e={s:'',d:'',t:''})=>`<div data-e><select data-s aria-label="Subject">${opts(subjects,e.s,'Subject')}</select><select data-d aria-label="Days">${opts(['1-3','4-6'],e.d,'All days')}</select><select data-t aria-label="Teacher">${opts(teachers,e.t,'Teacher')}</select><button type="button" data-x title="Remove">✕</button></div>`;
-  res.innerHTML=`<style>.ce{display:block}.ce .top,.ce [data-e],.ce .head{display:grid;gap:8px;align-items:center}
+  res.innerHTML=`<style>.cw{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}.pv{position:sticky;top:8px;max-height:92vh;overflow:auto}.pv table{width:100%;border-collapse:collapse}.pv th,.pv td{border:1px solid #8886;padding:5px;font-size:13px;text-align:left;vertical-align:top}@media(max-width:1000px){.cw{grid-template-columns:1fr}.pv{position:static;max-height:none}}.ce{display:block}.ce .top,.ce [data-e],.ce .head{display:grid;gap:8px;align-items:center}
   .ce .top{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}.ce .top label{display:block;margin:0}
   .ce [data-e],.ce .head{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,2fr) 40px;margin:0 0 6px}
   .ce select{width:100%;min-width:0;height:40px;margin:0;box-sizing:border-box}
@@ -96,16 +96,22 @@ export async function timetable(m,{db,S,me,esc,say,fail}){
   .ce .now{margin-top:6px;font-size:13px;opacity:.75;overflow-wrap:anywhere}
   .ce .head{margin-left:88px;font-weight:bold}.ce .acts{display:flex;gap:8px;margin-top:12px}
   @media(max-width:600px){.ce .top{grid-template-columns:1fr}.ce .head{display:none}.ce [data-p]{grid-template-columns:1fr}.ce [data-p]>b{line-height:1.5}.ce [data-e]{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}.ce [data-s]{grid-column:1/-1}}</style>
-  <form class="ce"><div class="top"><label>Edit which class <select id="ci">${D.classes.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="${D.classes.length}" ${i===D.classes.length?'selected':''}>+ New class</option></select></label>
+  <div class="cw"><form class="ce"><div class="top"><label>Edit which class <select id="ci">${D.classes.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="${D.classes.length}" ${i===D.classes.length?'selected':''}>+ New class</option></select></label>
   <label>Name <select id="cn" required>${opts(classes,c.name,'Select class')}</select></label> <label>Incharge <select id="in">${opts(teachers,c.incharge,'Select teacher')}</select></label></div>
   <div class="head"><span>Subject</span><span>Days</span><span>Teacher</span><span></span></div>
-  ${P.map(p=>{const l=parts(c.cells[p-1]);return`<div data-p="${p-1}"><b>Period ${p}</b><div><div data-l>${(l.length?l:[undefined]).map(row).join('')}</div><button type="button" data-add>+ Add subject</button><div class="now">Current: ${esc(c.cells[p-1]||'Free')}</div></div></div>`}).join('')}<div class="acts"><button class="go">Save class</button><button type="button" id="del">Delete class</button></div></form>`;
+  ${P.map(p=>{const l=parts(c.cells[p-1]);return`<div data-p="${p-1}"><b>Period ${p}</b><div><div data-l>${(l.length?l:[undefined]).map(row).join('')}</div><button type="button" data-add>+ Add subject</button><div class="now">Current: ${esc(c.cells[p-1]||'Free')}</div></div></div>`}).join('')}<div class="acts"><button class="go">Save class</button><button type="button" id="del">Delete class</button></div></form><aside class="pv noprint"></aside></div>`;
   const changed=new Set(),mark=el=>{const p=el.closest('[data-p]');if(p)changed.add(+p.dataset.p)};
   const form=res.querySelector('form');
   form.onchange=e=>mark(e.target);
   form.onclick=e=>{const b=e.target.closest('button');if(!b)return;
    if(b.dataset.add!==undefined)b.previousElementSibling.insertAdjacentHTML('beforeend',row());
    else if(b.dataset.x!==undefined){mark(b);b.closest('[data-e]').remove()}};
+  // live preview of the selected class, including changes not saved yet
+  const entry=r=>{const v=k=>r.querySelector(k).value,sub=v('[data-s]'),d=v('[data-d]'),t=v('[data-t]');return sub?sub+(d?` (${d})`:'')+(t?`: ${t}`:''):''};
+  const preview=()=>{const name=res.querySelector('#cn').value,inch=res.querySelector('#in').value;
+   res.querySelector('.pv').innerHTML=`<h3>Preview: ${esc(name||'New class')}</h3><p>Incharge: ${esc(inch||'-')}</p><table><tr><th>Period</th><th>Subject (days): Teacher</th></tr>${P.map(p=>{const txt=changed.has(p-1)?[...form.querySelectorAll(`[data-p="${p-1}"] [data-e]`)].map(entry).filter(Boolean).join(', '):c.cells[p-1]||'';
+    return`<tr><td>${p}</td><td>${parseCell(txt).map(x=>esc(x.raw)).join('<br>')||'Free'}</td></tr>`}).join('')}</table>${changed.size?'<p><b>Not saved yet</b> – click Save class.</p>':''}`};
+  form.addEventListener('change',preview);form.addEventListener('click',preview);preview();
   res.querySelector('#ci').onchange=e=>editClass(+e.target.value);
   form.onsubmit=e=>{e.preventDefault();
    const cells=[...c.cells];
