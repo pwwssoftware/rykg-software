@@ -258,6 +258,20 @@ const refuse=()=>say('The admin has not allowed this action for your account');
   if(!w){w=document.createElement('div');w.id='wmark';document.documentElement.append(w)}
   const t=`${me.name} • ${new Date().toLocaleString('en-GB')}`;w.replaceChildren(...Array.from({length:24},()=>Object.assign(document.createElement('span'),{textContent:t})))};
  setInterval(mark,30000);setTimeout(mark,3000);addEventListener('hashchange',mark);}
+// Users list as cards, so nothing is cut off at the right side
+function userCards(t){
+ const heads=[...t.rows[0].cells].map(c=>c.textContent.trim());
+ [...t.rows].forEach((r,i)=>{if(!i)r.classList.add('uh');else[...r.cells].forEach((c,j)=>c.dataset.h=heads[j]||'')});
+ if(!document.getElementById('ucss'))document.head.insertAdjacentHTML('beforeend',`<style id="ucss">
+ table.usr,table.usr tbody{display:block!important;width:100%!important;min-width:0!important}
+ table.usr tr.uh{display:none!important}
+ table.usr tr{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;border:1px solid #8886;border-radius:10px;padding:12px;margin:0 0 14px}
+ table.usr td{display:block!important;min-width:0;width:auto!important;border:0!important;padding:0!important;text-align:left!important;overflow-wrap:anywhere;white-space:normal!important}
+ table.usr td::before{content:attr(data-h)!important;display:block;font-weight:bold;font-size:12px;opacity:.7;margin-bottom:4px}
+ table.usr input:not([type=checkbox]),table.usr select{width:100%!important;max-width:100%;box-sizing:border-box}
+ table.usr input[type=checkbox]{width:auto!important}
+ table.usr td button{margin:0 4px 4px 0}
+ </style>`)}
 function permissions(m,list){
  m.querySelectorAll('.usr tr').forEach((tr,i)=>{
   if(!i)tr.insertAdjacentHTML('beforeend','<th>Extra duties</th>');
@@ -322,7 +336,7 @@ async function users(m){
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
    await setDoc(doc(db,'users',c.user.uid),{name,email,role,duties,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
   catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
- permissions(m,list);cardify(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
+ permissions(m,list);cardify(m.querySelector('.usr'));userCards(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
  m.querySelectorAll('[data-n]').forEach(s=>s.onchange=()=>{const name=s.value.trim(),u=list.find(x=>x.id===s.dataset.n);if(!name){s.value=u.name;return}updateDoc(doc(db,'users',u.id),{name}).then(()=>{u.name=name;if(u.id===me.id)me.name=name;say('Name saved');render()}).catch(fail)});
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});
