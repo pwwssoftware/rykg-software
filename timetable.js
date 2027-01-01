@@ -93,12 +93,13 @@ export async function timetable(m,{db,S,me,esc,say,fail}){
   .ce select{width:100%;min-width:0;height:40px;margin:0;box-sizing:border-box}
   .ce [data-p]{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;padding:10px 0;border-top:1px solid #8884}
   .ce [data-p]>b{line-height:40px}.ce [data-x]{width:40px;height:40px;padding:0;margin:0}
+  .ce .now{margin-top:6px;font-size:13px;opacity:.75;overflow-wrap:anywhere}
   .ce .head{margin-left:88px;font-weight:bold}.ce .acts{display:flex;gap:8px;margin-top:12px}
   @media(max-width:600px){.ce .top{grid-template-columns:1fr}.ce .head{display:none}.ce [data-p]{grid-template-columns:1fr}.ce [data-p]>b{line-height:1.5}.ce [data-e]{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}.ce [data-s]{grid-column:1/-1}}</style>
   <form class="ce"><div class="top"><label>Edit which class <select id="ci">${D.classes.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="${D.classes.length}" ${i===D.classes.length?'selected':''}>+ New class</option></select></label>
   <label>Name <select id="cn" required>${opts(classes,c.name,'Select class')}</select></label> <label>Incharge <select id="in">${opts(teachers,c.incharge,'Select teacher')}</select></label></div>
   <div class="head"><span>Subject</span><span>Days</span><span>Teacher</span><span></span></div>
-  ${P.map(p=>{const l=parts(c.cells[p-1]);return`<div data-p="${p-1}"><b>Period ${p}</b><div><div data-l>${(l.length?l:[undefined]).map(row).join('')}</div><button type="button" data-add>+ Add subject</button></div></div>`}).join('')}<div class="acts"><button class="go">Save class</button><button type="button" id="del">Delete class</button></div></form>`;
+  ${P.map(p=>{const l=parts(c.cells[p-1]);return`<div data-p="${p-1}"><b>Period ${p}</b><div><div data-l>${(l.length?l:[undefined]).map(row).join('')}</div><button type="button" data-add>+ Add subject</button><div class="now">Current: ${esc(c.cells[p-1]||'Free')}</div></div></div>`}).join('')}<div class="acts"><button class="go">Save class</button><button type="button" id="del">Delete class</button></div></form>`;
   const changed=new Set(),mark=el=>{const p=el.closest('[data-p]');if(p)changed.add(+p.dataset.p)};
   const form=res.querySelector('form');
   form.onchange=e=>mark(e.target);
