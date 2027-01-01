@@ -388,13 +388,13 @@ async function users(m){
  <label>Role<select id="ur">${opts('teacher')}</select></label>
  <div id="udu"><b>Extra duties (optional)</b>${dutyBoxes()}</div>
  <label id="uclw" hidden>Class in-charge of<select id="ucl"><option value="">Select class</option>${slotList().map(([c,x])=>`<option value="${esc(c+'|'+x)}">${esc(c+' - '+x)}</option>`).join('')}</select></label>
- <div id="utw"><b>Classes and subjects</b><p>Open a class and tick the subjects.</p>${subjectPicker(SUBJECTS)}</div>
+ <details id="utw" style="grid-column:1/-1;border:1px solid #8886;border-radius:10px;padding:10px 14px"><summary style="cursor:pointer"><b>Classes and subjects</b></summary><p>Open a class and tick the subjects.</p>${subjectPicker(SUBJECTS)}</details>
  <button class="go">Create user</button></form>
  <div class="box"><table class="usr"><tr><th>Name</th><th>Role</th><th>Account</th><th>Assigned class</th><th>Employee ID</th><th>Teaching subjects</th></tr>${list.map(u=>`<tr><td><input data-n="${u.id}" value="${esc(u.name)}" aria-label="Name" size="14"><br><small>${esc(u.email)}</small></td><td><select data-r="${u.id}" ${u.id===me.id?'disabled':''}>${opts(u.role)}</select></td><td><button data-a="${u.id}" ${u.id===me.id?'disabled':''}>${u.active?'Disable':'Enable'}</button> <button data-pw="${u.id}" ${noEmail(u.email)?'hidden':''}>Reset password</button> <button data-nl="${u.id}" ${u.id===me.id?'disabled':''}>New login</button> <button data-del="${u.id}" ${u.id===me.id?'disabled':''}>Delete</button></td><td>${rolesOf(u).includes('classteacher')?`<select data-c="${u.id}"><option value="">—</option>${S.classes.flatMap(c=>c.sections.split(',').map(x=>x.trim()).filter(Boolean).map(x=>`<option value="${esc(c.name+'|'+x)}" ${u.cls===c.name&&u.sec===x?'selected':''}>${esc(c.name+' - '+x)}</option>`)).join('')}</select>`:''}</td><td><input data-e="${u.id}" value="${esc(u.emp||'')}" size="10"></td><td>${['teacher','classteacher'].some(r=>rolesOf(u).includes(r))?`${(u.teach||[]).map(k=>`<button data-x="${u.id}" data-k="${esc(k)}">${esc(k.split('|').join(' '))} ✕</button>`).join(' ')}<br><button data-ts="${u.id}">Choose subjects</button>`:''}</td></tr>`).join('')}</table></div>`;
  const form=m.querySelector('form'),picked=()=>[$('#ur').value,...ticksOf($('#udu'))],teaches=()=>picked().some(r=>['teacher','classteacher'].includes(r));
  const showFields=()=>{$('#uclw').hidden=!picked().includes('classteacher');$('#utw').hidden=!teaches()};
  $('#ur').onchange=showFields;$('#udu').onchange=showFields;showFields();countTicks(form);
- $('#ucl').onchange=()=>{const d=[...form.querySelectorAll('[data-slot]')].find(x=>x.dataset.slot===$('#ucl').value);if(d)d.open=true};
+ $('#ucl').onchange=()=>{const d=[...form.querySelectorAll('[data-slot]')].find(x=>x.dataset.slot===$('#ucl').value);if(d)d.open=$('#utw').open=true};
  // Personal ID -> name from Staff, subjects and in-charge class from the time table
  let auto=[];
  $('#uid').onchange=()=>fill();
@@ -409,7 +409,7 @@ async function users(m){
     const names=((await getDoc(doc(db,'timetable','main'))).data()?.teachers||[]).map(t=>t.short);
     info.innerHTML=`This ID is not linked in the time table. Choose the teacher's name in the time table: <select id="utt"><option value="">Select</option>${names.map(n=>`<option>${esc(n)}</option>`).join('')}</select>`;
     $('#utt').onchange=e=>{if(e.target.value)fill(e.target.value)};return}
-   auto=boxes.filter(b=>r.teach.includes(b.value)&&mark(b,true));auto.forEach(b=>b.closest('details').open=true);
+   auto=boxes.filter(b=>r.teach.includes(b.value)&&mark(b,true));auto.forEach(b=>b.closest('details').open=true);if(auto.length)$('#utw').open=true;
    if(teaches()){$('#ur').value=r.incharge.length?'classteacher':'teacher';$('#ucl').value=r.incharge[0]||'';showFields()}
    info.textContent=`Time table (${r.name}): ${r.teach.length} subjects ticked.`+(r.missed.length?' Please tick yourself: '+r.missed.join(', '):'');
   }catch(x){fail(x)}};
