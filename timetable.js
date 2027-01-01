@@ -84,10 +84,19 @@ export async function timetable(m,{db,S,me,esc,say,fail}){
   const subjects=uniq(set.length?set:['Eng','Urdu','Math','G. Sci','Comp.','Isl (C)','Isl (E)','P.S','Geo & Hist.','Phy','Che','Bio','G.K','N.Q','T.Q','H.Eco','Civics','Education','Eco.','Statistics']);
   const teachers=D.teachers.map(t=>t.short);
   const parts=txt=>parseCell(txt).map(e=>{const x=e.subject.match(/^(.*?)\s*\(\s*(\d\s*-\s*\d)\s*\)$/);return{s:x?x[1]:e.subject,d:x?x[2].replace(/\s/g,''):'',t:e.teacher}});
-  const row=(e={s:'',d:'',t:''})=>`<div data-e style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px"><select data-s aria-label="Subject">${opts(subjects,e.s,'Subject')}</select><select data-d aria-label="Days">${opts(['1-3','4-6'],e.d,'All days')}</select><select data-t aria-label="Teacher">${opts(teachers,e.t,'Teacher')}</select><button type="button" data-x title="Remove">✕</button></div>`;
-  res.innerHTML=`<form class="fgrid"><label>Class <select id="ci">${D.classes.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="${D.classes.length}" ${i===D.classes.length?'selected':''}>+ New class</option></select></label>
-  <label>Name <select id="cn" required>${opts(classes,c.name,'Select class')}</select></label> <label>Incharge <select id="in">${opts(teachers,c.incharge,'Select teacher')}</select></label>
-  ${P.map(p=>{const l=parts(c.cells[p-1]);return`<div data-p="${p-1}"><b>Period ${p}</b><div data-l>${(l.length?l:[undefined]).map(row).join('')}</div><button type="button" data-add>+ Add subject</button></div>`}).join('')}<button class="go">Save class</button> <button type="button" id="del">Delete class</button></form>`;
+  const row=(e={s:'',d:'',t:''})=>`<div data-e><select data-s aria-label="Subject">${opts(subjects,e.s,'Subject')}</select><select data-d aria-label="Days">${opts(['1-3','4-6'],e.d,'All days')}</select><select data-t aria-label="Teacher">${opts(teachers,e.t,'Teacher')}</select><button type="button" data-x title="Remove">✕</button></div>`;
+  res.innerHTML=`<style>.ce{display:block}.ce .top,.ce [data-e],.ce .head{display:grid;gap:8px;align-items:center}
+  .ce .top{grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}.ce .top label{display:block;margin:0}
+  .ce [data-e],.ce .head{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,2fr) 40px;margin:0 0 6px}
+  .ce select{width:100%;min-width:0;height:40px;margin:0;box-sizing:border-box}
+  .ce [data-p]{display:grid;grid-template-columns:80px minmax(0,1fr);gap:8px;padding:10px 0;border-top:1px solid #8884}
+  .ce [data-p]>b{line-height:40px}.ce [data-x]{width:40px;height:40px;padding:0;margin:0}
+  .ce .head{margin-left:88px;font-weight:bold}.ce .acts{display:flex;gap:8px;margin-top:12px}
+  @media(max-width:600px){.ce .top{grid-template-columns:1fr}.ce .head{display:none}.ce [data-p]{grid-template-columns:1fr}.ce [data-p]>b{line-height:1.5}.ce [data-e]{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}.ce [data-s]{grid-column:1/-1}}</style>
+  <form class="ce"><div class="top"><label>Edit which class <select id="ci">${D.classes.map((x,j)=>`<option value="${j}" ${j===i?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="${D.classes.length}" ${i===D.classes.length?'selected':''}>+ New class</option></select></label>
+  <label>Name <select id="cn" required>${opts(classes,c.name,'Select class')}</select></label> <label>Incharge <select id="in">${opts(teachers,c.incharge,'Select teacher')}</select></label></div>
+  <div class="head"><span>Subject</span><span>Days</span><span>Teacher</span><span></span></div>
+  ${P.map(p=>{const l=parts(c.cells[p-1]);return`<div data-p="${p-1}"><b>Period ${p}</b><div><div data-l>${(l.length?l:[undefined]).map(row).join('')}</div><button type="button" data-add>+ Add subject</button></div></div>`}).join('')}<div class="acts"><button class="go">Save class</button><button type="button" id="del">Delete class</button></div></form>`;
   const changed=new Set(),mark=el=>{const p=el.closest('[data-p]');if(p)changed.add(+p.dataset.p)};
   const form=res.querySelector('form');
   form.onchange=e=>mark(e.target);
