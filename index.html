@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School Management System</title>
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&family=Oswald:wght@700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#12483f;--paper:#f3f6f5;--card:#fff;--text:#17211f;--line:#cbd8d4;--mark:#d99a22}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:16px/1.6 "Noto Sans",sans-serif}
@@ -180,6 +180,17 @@ const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles
 // colour theme of the school; remembered on the device so the login page matches
 function scheme(){let t=S.theme;try{t?localStorage.setItem('scheme',t):t=localStorage.getItem('scheme')}catch(x){}document.documentElement.dataset.scheme=t||'emerald'}
 try{document.documentElement.dataset.scheme=localStorage.getItem('scheme')||'emerald'}catch(x){}
+// a different hadith each time the app is opened (they are shown in turn on each device)
+let turn=0;try{turn=+localStorage.getItem('hadith')||0;localStorage.setItem('hadith',turn+1)}catch(x){}
+function showHadith(){
+ const list=String(S.ahadith||'').split('\n').map(x=>x.trim()).filter(Boolean),hero=document.querySelector('#app .hero');
+ if(!list.length||!hero||document.getElementById('hadith'))return;
+ const d=document.createElement('div');d.id='hadith';d.className='box noprint';d.dir='rtl';d.lang='ur';
+ d.style.cssText='text-align:center;border-top:4px solid var(--mark);font-size:20px;line-height:2.2;font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq",serif';
+ const h=document.createElement('b');h.textContent='خوش آمدید — آج کی حدیث';
+ const t=document.createElement('div');t.textContent=list[turn%list.length];
+ d.append(h,t);hero.after(d)}
+new MutationObserver(()=>{if(S&&me)showHadith()}).observe(document.getElementById('app'),{childList:true,subtree:true});
 function render(){
  dir();scheme();const admin=rolesOf(me).includes('admin');
  const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>['admin','office'].includes(r))?[]:[['myprofile','My profile']]),...(rolesOf(me).includes('classteacher')?[['marks','Exam marks']]:[]),...(['teacher','classteacher'].some(r=>rolesOf(me).includes(r))?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(['admin','exam'].some(r=>rolesOf(me).includes(r))?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
@@ -389,10 +400,11 @@ function settings(m){
  <label>Second logo<input id="sl2" type="file" accept="image/*"></label>
  <label>One class per line. Add sections only if it has more than one, e.g. VI: A, B<textarea id="sc" rows="14" dir="ltr">${esc(S.classes.map(c=>c.sections==='A'?c.name:c.name+': '+c.sections).join('\n'))}</textarea></label>
  <label>Colour theme<select id="thm">${[['emerald','Emerald & Gold'],['navy','Royal Navy'],['maroon','Maroon & Cream'],['teal','Ocean Teal'],['purple','Purple Slate']].map(([k,l])=>`<option value="${k}" ${(S.theme||'emerald')===k?'selected':''}>${l}</option>`).join('')}</select></label>
+ <label>احادیث — ہر سطر میں ایک حدیث، حوالہ سمیت<textarea id="had" rows="12" dir="rtl" placeholder="حدیث کا متن — (حوالہ: کتاب اور نمبر)">${esc(S.ahadith||'')}</textarea></label>
  <label>Subjects per class (optional), e.g. VI: Eng, Urdu, Math<textarea id="cs" rows="14">${esc(S.classSubjects||'')}</textarea></label>
  <button class="go">Save</button></form>`;
  m.querySelector('form').onsubmit=async e=>{e.preventDefault();try{
-  S.theme=$('#thm').value;scheme();S.classSubjects=$('#cs').value;S.address=$('#sad').value;S.city=$('#sct').value.trim();S.phone=$('#sph').value;S.name=$('#sn').value;S.year=$('#sy').value;
+  S.theme=$('#thm').value;scheme();S.ahadith=$('#had').value;S.classSubjects=$('#cs').value;S.address=$('#sad').value;S.city=$('#sct').value.trim();S.phone=$('#sph').value;S.name=$('#sn').value;S.year=$('#sy').value;
   S.classes=$('#sc').value.split('\n').filter(l=>l.trim()).map(l=>{const[n,...r]=l.split(':');return{name:n.trim(),sections:r.join(':').trim()||'A'}});
   const f=$('#sl').files[0];
   if(f){const img=await createImageBitmap(f),k=200/Math.max(img.width,img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo=c.toDataURL('image/png')}
