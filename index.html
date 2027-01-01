@@ -88,7 +88,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const say=m=>{const e=$('#msg');e.textContent=m;e.style.display='block';setTimeout(()=>e.style.display='none',4000)};
 const lang='en';
 const t=(u,e)=>lang==='ur'?u:e;
-const ROLES={admin:['','Admin'],exam:['','Exam branch'],timetable:['','Timetable in-charge'],office:['','Office'],classteacher:['','Class teacher'],teacher:['','Subject teacher']};
+const ROLES={admin:['','Admin'],exam:['','Exam branch'],timetable:['','Timetable in-charge'],office:['','Office'],classteacher:['','Class teacher'],teacher:['','Subject teacher'],librarian:['','Assistant Librarian'],labattendant:['','Lab Attendant']};
 const rn=r=>(ROLES[r]||[r,r])[1];
 const tab=(id,n,e,...roles)=>({id,n,e,roles,on:true});
 const DEF={name:'Workers Welfare Higher Secondary School (Girls), Rahim Yar Khan',year:'2026-27',logo:'',
@@ -98,7 +98,7 @@ tabs:[tab('students','','Students','office','classteacher'),tab('staff','','Staf
 window.cl=(c,s)=>(S.classes.find(x=>x.name===c)?.sections||'').split(',').filter(x=>x.trim()).length>1?c+' '+s:c;
 // main role plus any extra duties
 window.rolesOf=u=>[u.role,...(u.duties||[])];
-const DUTIES=['teacher','classteacher','admin','exam','timetable','office'];
+const DUTIES=['teacher','classteacher','admin','exam','timetable','office','librarian','labattendant'];
 const dutyBoxes=(u={})=>DUTIES.filter(r=>r!==u.role).map(r=>`<label style="display:block"><input type="checkbox" data-duty="${r}" ${(u.duties||[]).includes(r)?'checked':''}> ${esc(rn(r))}</label>`).join('');
 const ticksOf=el=>[...el.querySelectorAll('[data-duty]:checked')].map(x=>x.dataset.duty);
 window.schoolName=()=>S.name.split(',')[0].trim();
@@ -283,7 +283,7 @@ const roleOff=(r,item)=>(S.access?.[r]||[]).includes(item);
 // switched off for a user only if it is off for every category he or she belongs to
 const roleAll=item=>rolesOf(me).every(r=>roleOff(r,item));
 function roleMatrix(after){
- const cats=['teacher','classteacher','office','exam','timetable'];
+ const cats=['teacher','classteacher','office','exam','timetable','librarian','labattendant'];
  const group=(title,rows)=>`<tr><th colspan="${cats.length+1}" style="text-align:left">${title}</th></tr>`+rows.map(([item,label,can,invert])=>`<tr><td style="text-align:left">${esc(label)}</td>${cats.map(r=>!can||can.includes(r)?`<td><input type="checkbox" data-r="${r}" data-i="${esc(item)}" ${invert?'data-inv':''} ${roleOff(r,item)===!!invert?'checked':''} aria-label="${esc(label+' – '+rn(r))}"></td>`:'<td>—</td>').join('')}</tr>`).join('');
  const box=document.createElement('details');box.className='box';
  box.innerHTML=`<summary><b>Access check list by category</b></summary><p>Ticked = allowed. “—” means that category does not have the page. Admin always has everything. A user with more than one category gets a page if any one of them is ticked. The “Permissions” box of one user can still hide a page. Users see a change after pressing Refresh.</p>
@@ -453,6 +453,7 @@ const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
   const s=await getDoc(doc(db,'settings','school'));S={...structuredClone(DEF),...(s.data()||{})};
   if(!S.tabs.some(x=>x.id==='papers'))S.tabs.push(tab('papers','','Paper maker','exam','classteacher','teacher'));
   for(const [id,label] of [['lab','Science lab'],['library','Library']])if(!S.tabs.some(x=>x.id===id))S.tabs.push(tab(id,'',label,'office'));
+  for(const [id,r] of [['lab','labattendant'],['library','librarian']]){const t=S.tabs.find(x=>x.id===id);if(!t.roles.includes(r))t.roles.push(r)}
   S.classes.forEach(c=>c.sections=String(c.sections||'').trim()||'A');
   if(!rolesOf(me).includes('admin'))me.hide=[...new Set([...(me.hide||[]),...HIDEABLE.map(x=>x[0]).filter(k=>roleAll('sf:'+k))])];
   render();
