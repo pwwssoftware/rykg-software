@@ -69,8 +69,12 @@ export async function staff(m,{db,me,esc,say,fail}){
  }
 
  async function profile(r){
-  m.innerHTML=`<div class="box">${cv('STAFF PROFILE – CURRICULUM VITAE',r.name,F.filter(([k])=>k!=='name'&&r[k]).map(([k,l])=>[l,r[k]+((k==='dob'||k==='doa')&&words(r[k])?' ('+words(r[k])+')':'')]))}${boss?'<p class="noprint"><label>Add / change photo <input type="file" id="one" accept="image/*"></label></p>':''}<p class="noprint">${boss?'<button id="bk">Back</button> <button class="go" id="ed">Edit</button> ':'<button id="att">My attendance</button> '}<button id="pr">Print / PDF</button> <button id="sh">Share on WhatsApp</button></p></div>`;
+  m.innerHTML=`<div class="box">${cv('STAFF PROFILE – CURRICULUM VITAE',r.name,F.filter(([k])=>k!=='name'&&r[k]).map(([k,l])=>[l,r[k]+((k==='dob'||k==='doa')&&words(r[k])?' ('+words(r[k])+')':'')]))}${boss?'<p class="noprint"><label>Add / change photo <input type="file" id="one" accept="image/*"></label></p>':''}<p class="noprint">${boss?'<button id="bk">Back</button> <button class="go" id="ed">Edit</button> <button id="dl" style="color:#b3261e">Delete employee</button> ':'<button id="att">My attendance</button> '}<button id="pr">Print / PDF</button> <button id="sh">Share on WhatsApp</button></p></div>`;
   m.querySelector('#sh').onclick=e=>share(e.target,m.querySelector('.cv'),r.name,r.phone);
+  const dl=m.querySelector('#dl');
+  if(dl)dl.onclick=async()=>{if(!await ask(`Delete ${r.name} (ID ${r.emp})? The staff record and photo will be removed. This cannot be undone.`,{danger:true}))return;
+   try{const b=writeBatch(db);b.delete(doc(db,'staff',idOf(r.emp)));b.delete(pref);await b.commit();
+    all.splice(all.indexOf(r),1);pics.delete(r.emp);say('Employee deleted');list()}catch(x){fail(x)}};
   const $=s=>m.querySelector(s),pref=doc(db,'staffPhotos',idOf(r.emp));
   $('#pr').onclick=()=>print();
   if(boss){$('#bk').onclick=list;$('#ed').onclick=()=>form(r);
