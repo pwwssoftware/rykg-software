@@ -175,7 +175,7 @@ function login(){
  $('form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(fail)};
  $('#fp').onclick=()=>$('#em').value&&noEmail(toEmail($('#em').value))?say('Ask the admin for a new login'):$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
-const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles.some(r=>rolesOf(me).includes(r))&&(!me.tabs||me.tabs.includes(x.id))&&!(x.id==='students'&&(me.noact||[]).includes('classdata')&&!rolesOf(me).includes('office'))));
+const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles.some(r=>rolesOf(me).includes(r)&&!roleOff(r,'tab:'+x.id))&&(!me.tabs||me.tabs.includes(x.id))&&!(x.id==='students'&&(me.noact||[]).includes('classdata')&&!rolesOf(me).includes('office'))));
 
 function render(){
  dir();const admin=rolesOf(me).includes('admin');
@@ -238,7 +238,7 @@ const countTicks=root=>root.addEventListener('change',e=>{if(!e.target.matches('
 const HIDEABLE=[['bform','B-Form No'],['dob','Date of birth'],['doa','Admission date'],['phone','Contact number'],['address','Address'],['worker','Worker name'],['cnic','Worker CNIC'],['factory','Factory name'],['route','Bus route']];
 // actions the admin can switch off for a user: printing / PDF, WhatsApp sharing, Excel export
 const ACTIONS=[['print','Print / PDF'],['share','WhatsApp share'],['excel','Excel export'],['copy','Copy text / right-click'],['classdata','Class student records (in-charge)']];
-const blocked=k=>!!me&&!rolesOf(me).includes('admin')&&(me.noact||[]).includes(k);
+const blocked=k=>!!me&&!rolesOf(me).includes('admin')&&((me.noact||[]).includes(k)||roleAll('act:'+k));
 const refuse=()=>say('The admin has not allowed this action for your account');
 {const print0=window.print.bind(window),open0=window.open.bind(window),share0=window.share;
  window.print=()=>blocked('print')?refuse():print0();
@@ -254,10 +254,30 @@ const refuse=()=>say('The admin has not allowed this action for your account');
  for(const ev of ['copy','cut','contextmenu','dragstart'])document.addEventListener(ev,e=>{if(blocked('copy')&&!e.target.closest?.('input,textarea'))e.preventDefault()},true);
  document.head.insertAdjacentHTML('beforeend','<style>body.no-copy :not(input):not(textarea){user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none}#wmark{position:fixed;inset:0;pointer-events:none;z-index:99999;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;overflow:hidden;opacity:.13}#wmark span{transform:rotate(-30deg);padding:50px 20px;font:bold 16px sans-serif;color:gray}</style>');
  // watermark, redrawn every half minute so the time stays current
- const mark=()=>{let w=document.getElementById('wmark');if(!me?.wm||rolesOf(me).includes('admin')){w?.remove();return}
+ const mark=()=>{let w=document.getElementById('wmark');if(!me||!(me.wm||rolesOf(me).some(r=>roleOff(r,'wm')))||rolesOf(me).includes('admin')){w?.remove();return}
   if(!w){w=document.createElement('div');w.id='wmark';document.documentElement.append(w)}
   const t=`${me.name} • ${new Date().toLocaleString('en-GB')}`;w.replaceChildren(...Array.from({length:24},()=>Object.assign(document.createElement('span'),{textContent:t})))};
  setInterval(mark,30000);setTimeout(mark,3000);addEventListener('hashchange',mark);}
+// one check list for whole categories of users (kept in the school settings)
+const roleOff=(r,item)=>(S.access?.[r]||[]).includes(item);
+// switched off for a user only if it is off for every category he or she belongs to
+const roleAll=item=>rolesOf(me).every(r=>roleOff(r,item));
+function roleMatrix(after){
+ const cats=['teacher','classteacher','office','exam','timetable'];
+ const group=(title,rows)=>`<tr><th colspan="${cats.length+1}" style="text-align:left">${title}</th></tr>`+rows.map(([item,label,can,invert])=>`<tr><td style="text-align:left">${esc(label)}</td>${cats.map(r=>!can||can.includes(r)?`<td><input type="checkbox" data-r="${r}" data-i="${esc(item)}" ${invert?'data-inv':''} ${roleOff(r,item)===!!invert?'checked':''} aria-label="${esc(label+' – '+rn(r))}"></td>`:'<td>—</td>').join('')}</tr>`).join('');
+ const box=document.createElement('details');box.className='box';
+ box.innerHTML=`<summary><b>Access check list by category</b></summary><p>Ticked = allowed. “—” means that category does not have the page. Admin always has everything.</p>
+ <div style="overflow-x:auto"><table style="text-align:center"><tr><th></th>${cats.map(r=>`<th>${esc(rn(r))}</th>`).join('')}</tr>
+ ${group('Pages they can see',S.tabs.filter(x=>x.on&&x.roles.some(r=>cats.includes(r))).map(x=>['tab:'+x.id,x.e,x.roles]))}
+ ${group('Actions',ACTIONS.filter(([k])=>k!=='classdata').map(([k,l])=>['act:'+k,l]))}
+ ${group('Student details they can see',HIDEABLE.map(([k,l])=>['sf:'+k,l,['classteacher','office']]))}
+ ${group('Screen',[['wm','Show watermark',null,true]])}</table></div><p><button type="button" class="go">Save check list</button></p>`;
+ after.insertAdjacentElement('afterend',box);
+ box.querySelector('button').onclick=async()=>{const access=Object.fromEntries(cats.map(r=>[r,[]]));
+  // normal rows store what is NOT ticked; the watermark row stores what IS ticked
+  box.querySelectorAll('[data-i]').forEach(c=>{if(c.checked===c.hasAttribute('data-inv'))access[c.dataset.r].push(c.dataset.i)});
+  try{await setDoc(doc(db,'settings','school'),{...S,access});S.access=access;say('Check list saved')}catch(x){fail(x)}};
+}
 // Users list as cards, so nothing is cut off at the right side
 function userCards(t){
  const heads=[...t.rows[0].cells].map(c=>c.textContent.trim());
@@ -336,7 +356,7 @@ async function users(m){
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
    await setDoc(doc(db,'users',c.user.uid),{name,email,role,duties,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
   catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
- permissions(m,list);cardify(m.querySelector('.usr'));userCards(m.querySelector('.usr'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
+ permissions(m,list);cardify(m.querySelector('.usr'));userCards(m.querySelector('.usr'));roleMatrix(m.querySelector('form'));bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail});syncPanel(m.firstElementChild,{db,S,SUBJECTS,list,esc,say,fail});form.classList.add('fgrid');
  m.querySelectorAll('[data-n]').forEach(s=>s.onchange=()=>{const name=s.value.trim(),u=list.find(x=>x.id===s.dataset.n);if(!name){s.value=u.name;return}updateDoc(doc(db,'users',u.id),{name}).then(()=>{u.name=name;if(u.id===me.id)me.name=name;say('Name saved');render()}).catch(fail)});
  m.querySelectorAll('[data-r]').forEach(s=>s.onchange=()=>updateDoc(doc(db,'users',s.dataset.r),{role:s.value}).then(()=>{say('Saved');render()}).catch(fail));
  m.querySelectorAll('[data-c]').forEach(s=>s.onchange=()=>{const[cls='',sec='']=s.value.split('|');updateDoc(doc(db,'users',s.dataset.c),{cls,sec}).then(()=>say('Saved')).catch(fail)});
@@ -399,6 +419,7 @@ const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
   const s=await getDoc(doc(db,'settings','school'));S={...structuredClone(DEF),...(s.data()||{})};
   if(!S.tabs.some(x=>x.id==='papers'))S.tabs.push(tab('papers','','Paper maker','exam','classteacher','teacher'));
   S.classes.forEach(c=>c.sections=String(c.sections||'').trim()||'A');
+  if(!rolesOf(me).includes('admin'))me.hide=[...new Set([...(me.hide||[]),...HIDEABLE.map(x=>x[0]).filter(k=>roleAll('sf:'+k))])];
   render();
  }catch(e){fail(e);login()}});
 </script>
