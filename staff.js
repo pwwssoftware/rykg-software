@@ -25,8 +25,9 @@ function photo(db,emp){
 }
 const thumb=async(db,el)=>{const v=await photo(db,el.dataset.p);if(v&&!el.firstElementChild){const i=new Image();i.src=v;i.alt='';el.textContent='';el.append(i);el.classList.add('has')}};
 
-export async function staff(m,{db,me,esc,say,fail}){
- const boss=['admin','office'].some(r=>rolesOf(me).includes(r)),ref=collection(db,'staff');
+export async function staff(m,{db,me,esc,say,fail,own}){
+ // "My profile" shows only the person's own record, also for office staff
+ const boss=!own&&['admin','office'].some(r=>rolesOf(me).includes(r)),ref=collection(db,'staff');
  m.innerHTML='<div class="box load">Loading…</div>';
  let all=[];
  if(boss)all=(await getDocs(ref)).docs.map(d=>d.data());
