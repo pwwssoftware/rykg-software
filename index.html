@@ -188,7 +188,7 @@ function showHadith(){
  const list=String(S.ahadith||'').split('\n').map(x=>x.trim()).filter(Boolean),hero=document.querySelector('#app .hero');
  if(!list.length||!hero||document.getElementById('hadith'))return;
  const d=document.createElement('div');d.id='hadith';d.className='box noprint';d.dir='rtl';d.lang='ur';
- d.style.cssText='text-align:center;border-top:4px solid var(--mark);font-size:25px;line-height:2.4;font-family:JameelNoori,"Noto Nastaliq Urdu",serif';
+ d.style.cssText='text-align:center;border-top:4px solid var(--mark);font-size:13pt;line-height:2.3;font-family:JameelNoori,"Noto Nastaliq Urdu",serif';
  const h=document.createElement('b');h.textContent='خوش آمدید — آج کی حدیث';
  const t=document.createElement('div');t.textContent=list[turn%list.length];
  d.append(h,t);hero.after(d)}
