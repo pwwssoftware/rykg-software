@@ -175,7 +175,7 @@ function login(){
  $('form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(fail)};
  $('#fp').onclick=()=>$('#em').value&&noEmail(toEmail($('#em').value))?say('Ask the admin for a new login'):$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
-const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles.some(r=>rolesOf(me).includes(r))&&(!me.tabs||me.tabs.includes(x.id))));
+const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles.some(r=>rolesOf(me).includes(r))&&(!me.tabs||me.tabs.includes(x.id))&&!(x.id==='students'&&(me.noact||[]).includes('classdata')&&!rolesOf(me).includes('office'))));
 
 function render(){
  dir();const admin=rolesOf(me).includes('admin');
@@ -236,6 +236,28 @@ const countTicks=root=>root.addEventListener('change',e=>{if(!e.target.matches('
 
 // admin chooses, for each user, which tabs and which student details are shown
 const HIDEABLE=[['bform','B-Form No'],['dob','Date of birth'],['doa','Admission date'],['phone','Contact number'],['address','Address'],['worker','Worker name'],['cnic','Worker CNIC'],['factory','Factory name'],['route','Bus route']];
+// actions the admin can switch off for a user: printing / PDF, WhatsApp sharing, Excel export
+const ACTIONS=[['print','Print / PDF'],['share','WhatsApp share'],['excel','Excel export'],['copy','Copy text / right-click'],['classdata','Class student records (in-charge)']];
+const blocked=k=>!!me&&!rolesOf(me).includes('admin')&&(me.noact||[]).includes(k);
+const refuse=()=>say('The admin has not allowed this action for your account');
+{const print0=window.print.bind(window),open0=window.open.bind(window),share0=window.share;
+ window.print=()=>blocked('print')?refuse():print0();
+ window.share=(...a)=>blocked('share')?refuse():share0(...a);
+ window.open=(u,...a)=>blocked('share')&&/wa\.me|whatsapp/i.test(String(u))?refuse():open0(u,...a);
+ if(window.XLSX){const write0=XLSX.writeFile.bind(XLSX);XLSX.writeFile=(...a)=>blocked('excel')?refuse():write0(...a)}
+ document.addEventListener('click',e=>{const a=e.target.closest?.('a');if(a&&blocked('share')&&/wa\.me|whatsapp/i.test(a.href)){e.preventDefault();refuse()}},true);
+ document.head.insertAdjacentHTML('beforeend','<style>@media print{body.no-print{display:none!important}}body.no-print dialog a[download]{display:none!important}</style>');
+ const words={print:/print/i,share:/whatsapp|send to parent/i,excel:/export.*excel/i};
+ const tidy=()=>{for(const k in words){const no=blocked(k);document.body.classList.toggle('no-'+k,no);if(no)document.querySelectorAll('button').forEach(b=>{if(words[k].test(b.textContent))b.style.display='none'})}};
+ new MutationObserver(tidy).observe(document.body,{childList:true,subtree:true});
+ // copy blocking (typing boxes still work)
+ for(const ev of ['copy','cut','contextmenu','dragstart'])document.addEventListener(ev,e=>{if(blocked('copy')&&!e.target.closest?.('input,textarea'))e.preventDefault()},true);
+ document.head.insertAdjacentHTML('beforeend','<style>body.no-copy :not(input):not(textarea){user-select:none!important;-webkit-user-select:none!important;-webkit-touch-callout:none}#wmark{position:fixed;inset:0;pointer-events:none;z-index:99999;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;overflow:hidden;opacity:.13}#wmark span{transform:rotate(-30deg);padding:50px 20px;font:bold 16px sans-serif;color:gray}</style>');
+ // watermark, redrawn every half minute so the time stays current
+ const mark=()=>{let w=document.getElementById('wmark');if(!me?.wm||rolesOf(me).includes('admin')){w?.remove();return}
+  if(!w){w=document.createElement('div');w.id='wmark';document.documentElement.append(w)}
+  const t=`${me.name} • ${new Date().toLocaleString('en-GB')}`;w.replaceChildren(...Array.from({length:24},()=>Object.assign(document.createElement('span'),{textContent:t})))};
+ setInterval(mark,30000);setTimeout(mark,3000);addEventListener('hashchange',mark);}
 function permissions(m,list){
  m.querySelectorAll('.usr tr').forEach((tr,i)=>{
   if(!i)tr.insertAdjacentHTML('beforeend','<th>Extra duties</th>');
@@ -248,9 +270,9 @@ function permissions(m,list){
   if(rolesOf(u).includes('admin')){td.textContent='Everything';return}
   const tabs=S.tabs.filter(x=>x.on&&x.roles.some(r=>rolesOf(u).includes(r))),hide=u.hide||[];
   const box=(kind,id,label,on)=>`<label style="display:block"><input type="checkbox" data-${kind}="${esc(id)}" ${on?'checked':''}> ${esc(label)}</label>`;
-  td.innerHTML=`<details><summary>Choose ▾</summary><b>Tabs to show</b>${tabs.map(x=>box('tb',x.id,x.e,!u.tabs||u.tabs.includes(x.id))).join('')||'<p>No tabs for this role.</p>'}<b>Student details to show</b>${HIDEABLE.map(([k,l])=>box('sf',k,l,!hide.includes(k))).join('')}<button class="go">Save</button></details>`;
+  td.innerHTML=`<details><summary>Choose ▾</summary><b>Tabs to show</b>${tabs.map(x=>box('tb',x.id,x.e,!u.tabs||u.tabs.includes(x.id))).join('')||'<p>No tabs for this role.</p>'}<b>Allowed actions</b>${ACTIONS.filter(([k])=>k!=='classdata'||rolesOf(u).includes('classteacher')).map(([k,l])=>box('ac',k,l,!(u.noact||[]).includes(k))).join('')}${box('wm','wm','Show watermark (name and date) on screen',u.wm)}<b>Student details to show</b>${HIDEABLE.map(([k,l])=>box('sf',k,l,!hide.includes(k))).join('')}<button class="go">Save</button></details>`;
   td.querySelector('button').onclick=async()=>{
-   const data={tabs:[...td.querySelectorAll('[data-tb]:checked')].map(x=>x.dataset.tb),hide:[...td.querySelectorAll('[data-sf]:not(:checked)')].map(x=>x.dataset.sf)};
+   const data={tabs:[...td.querySelectorAll('[data-tb]:checked')].map(x=>x.dataset.tb),hide:[...td.querySelectorAll('[data-sf]:not(:checked)')].map(x=>x.dataset.sf),noact:[...td.querySelectorAll('[data-ac]:not(:checked)')].map(x=>x.dataset.ac),wm:td.querySelector('[data-wm]').checked};
    try{await setDoc(doc(db,'users',u.id),data,{merge:true});Object.assign(u,data);say('Permissions saved')}catch(x){fail(x)}};
  });
 }
