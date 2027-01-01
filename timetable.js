@@ -46,7 +46,9 @@ export async function timetable(m,{db,S,me,esc,say,fail}){
 
  function draw(){
   const tt=buildTT(D.classes,D.teachers);
-  const teacherSheet=r=>sheet(`Teacher: ${r.t.short} – Free periods: ${r.free}`,table(['Period','Mon–Thu, Sat','Friday','Subject – Class'],times().map(t=>[t.label,t.mt,t.fr,/^\d/.test(t.label)?r.cells[t.label-1]||'Free':t.label])));
+  // subject and class in their own columns; each line of one matches the same line of the other
+  const pair=cell=>{const l=String(cell).split('\n').map(x=>{const i=x.indexOf(' - ');return i<0?[x,'']:[x.slice(0,i),x.slice(i+3)]});return[l.map(x=>x[0]).join('\n'),l.map(x=>x[1]).join('\n')]};
+  const teacherSheet=r=>sheet(`Teacher: ${r.t.short} – Free periods: ${r.free}`,table(['Period','Mon–Thu, Sat','Friday','Subject','Class'],times().map(t=>[t.label,t.mt,t.fr,...(/^\d/.test(t.label)?pair(r.cells[t.label-1]||'Free'):[t.label,''])])));
   // teachers see only their own periods
   if(!edit&&['teacher','classteacher'].some(r=>rolesOf(me).includes(r))){
    const mine=D.teachers.filter(t=>me.emp&&t.emp===me.emp).map(t=>t.short),own=tt.rows.filter(r=>mine.includes(r.t.short));
