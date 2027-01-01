@@ -5,22 +5,40 @@ export async function bus(m,{db,S,me,esc,say,fail}){
  m.innerHTML='<div class="box load">Loading…</div>';
  const[st,br]=await Promise.all([getDocs(collection(db,'students')),getDocs(collection(db,'busRoutes'))]);
  const riders=st.docs.map(d=>d.data()).filter(s=>(s.status||'Active')==='Active'&&s.transport==='Yes');
- const routes=br.docs.map(d=>d.data());
+ // the transport staff list is kept as one extra record beside the routes
+ const STAFF='_transport_staff',routes=br.docs.filter(d=>d.id!==STAFF).map(d=>d.data());
+ let team=br.docs.find(d=>d.id===STAFF)?.data().list||[];
  const onRoute=name=>riders.filter(s=>(s.route||'No route').trim().toLowerCase()===name.trim().toLowerCase()).sort((a,b)=>String(a.stop).localeCompare(String(b.stop))||a.name.localeCompare(b.name));
  const phone=p=>{const n=waNumber(p);return n?`<a href="https://wa.me/${n}" target="_blank" rel="noopener">${esc(p)}</a>`:esc(p||'-')};
 
  function list(){
   routes.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   const extra=[...new Set(riders.map(s=>(s.route||'No route').trim()))].filter(n=>!routes.some(r=>r.name.toLowerCase()===n.toLowerCase())).sort();
-  m.innerHTML=`<div class="box noprint"><button class="go" id="add">Add route</button> <button id="pr">Print / PDF</button></div>
+  m.innerHTML=`<div class="box noprint"><button class="go" id="add">Add route</button> <button id="staff">Edit transport staff</button> <button id="pr">Print / PDF</button></div>
   <div class="box">${banner('Bus Service','Session '+S.year)}${chips([['Routes',routes.length],['Students using bus',riders.length],['Seats',routes.reduce((n,r)=>n+(+r.seats||0),0)]])}
   <table class="bs"><tr><th>Route</th><th>Bus No</th><th>Driver</th><th>Driver phone</th><th>Students / seats</th><th class="noprint">Action</th></tr>${routes.map(r=>{const n=onRoute(r.name).length;return`<tr><td>${esc(r.name)}</td><td>${esc(r.bus||'-')}</td><td>${esc(r.driver||'-')}</td><td>${phone(r.phone)}</td><td>${n} / ${esc(r.seats||'-')}${+r.seats&&n>+r.seats?' <b style="color:#b3261e">Over capacity</b>':''}</td><td class="noprint"><button data-v="${esc(r.name)}">Students</button> <button data-e="${esc(r.name)}">Edit</button></td></tr>`}).join('')}</table>
+  <h3>Transport staff</h3>${team.length?`<table class="ts"><tr><th>Role</th><th>Name</th><th>Duties</th><th>Cell number</th></tr>${team.map(t=>`<tr><td>${esc(t.role)}</td><td>${esc(t.name)}</td><td style="white-space:pre-wrap">${esc(t.duty||'-')}</td><td>${phone(t.phone)}</td></tr>`).join('')}</table>`:'<p>No transport staff added yet.</p>'}
   ${extra.length?`<div class="noprint"><h3>Routes in student records without bus details</h3>${extra.map(n=>`<button data-n="${esc(n)}">${esc(n)} (${onRoute(n).length}) – add details</button> `).join('')}</div>`:''}</div>`;
-  cardify(m.querySelector('.bs'));
+  cardify(m.querySelector('.bs'));if(team.length)cardify(m.querySelector('.ts'));
+  m.querySelector('#staff').onclick=editStaff;
   m.querySelector('#add').onclick=()=>edit();m.querySelector('#pr').onclick=()=>print();
   m.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>edit({name:b.dataset.n}));
   m.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>edit(routes.find(r=>r.name===b.dataset.e),true));
   m.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>students(routes.find(r=>r.name===b.dataset.v)));
+ }
+
+ function editStaff(){
+  const row=(t={})=>`<div class="box" data-m><label>Role <select data-k="role">${['Incharge','Member'].map(x=>`<option ${t.role===x?'selected':''}>${x}</option>`).join('')}</select></label><label>Name <input data-k="name" value="${esc(t.name||'')}"></label><label>Duties <textarea data-k="duty" rows="2">${esc(t.duty||'')}</textarea></label><label>Cell number <input data-k="phone" type="tel" value="${esc(t.phone||'')}"></label><button type="button" data-x>Remove</button></div>`;
+  m.innerHTML=`<form class="box"><h3>Transport staff</h3><div id="rows">${(team.length?team:[{role:'Incharge'}]).map(row).join('')}</div><p><button type="button" id="more">+ Add member</button></p><div class="bar"><button class="go">Save</button> <button type="button" id="bk">Cancel</button></div></form>`;
+  const form=m.querySelector('form');
+  form.onclick=e=>{if(e.target.dataset.x!==undefined)e.target.closest('[data-m]').remove()};
+  m.querySelector('#more').onclick=()=>m.querySelector('#rows').insertAdjacentHTML('beforeend',row({role:'Member'}));
+  m.querySelector('#bk').onclick=list;
+  form.onsubmit=async e=>{e.preventDefault();
+   const all=[...form.querySelectorAll('[data-m]')].map(d=>Object.fromEntries([...d.querySelectorAll('[data-k]')].map(x=>[x.dataset.k,x.value.trim()])));
+   if(all.some(t=>!t.name&&(t.duty||t.phone)))return say('Enter the name of each member');
+   const next=all.filter(t=>t.name).sort((a,b)=>(a.role==='Incharge'?0:1)-(b.role==='Incharge'?0:1));
+   try{await setDoc(doc(db,'busRoutes',STAFF),{list:next});team=next;say('Saved');list()}catch(z){fail(z)}};
  }
 
  function students(r){
