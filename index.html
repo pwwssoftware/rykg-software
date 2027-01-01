@@ -321,7 +321,7 @@ function userCards(t){
  #udu{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 18px}#udu b{flex-basis:100%}#udu label{display:inline-block!important;margin:0}
  </style>`)}
 // Users list in order: search, role filter, grouped by role, one short line each until opened
-const openUsers=new Set();
+const openUsers=new Set(),openRoles=new Set();
 function organizeUsers(t,list){
  const rows=[...t.rows].slice(1),body=rows[0]?.parentNode;if(!body)return;
  const bar=document.createElement('div');bar.className='ubar';
@@ -331,7 +331,7 @@ function organizeUsers(t,list){
  t.before(bar);
  const groups=roles.map(r=>{const head=document.createElement('tr');head.className='gh';
   const mine=list.map((u,i)=>({u,tr:rows[i]})).filter(x=>r?x.u.role===r:!ROLES[x.u.role]).sort((a,b)=>String(a.u.name).localeCompare(String(b.u.name)));
-  head.innerHTML=`<td>${esc(r?rn(r):'No role')} (${mine.length})</td>`;body.append(head);
+  head.innerHTML=`<td><button type="button" class="ghead"><span>${esc(r?rn(r):'No role')} (${mine.length})</span><span class="arrow" aria-hidden="true">▾</span></button></td>`;body.append(head);
   mine.forEach(({u,tr})=>{const b=document.createElement('button');b.type='button';b.className='uopen';
    const show=on=>{tr.classList.toggle('open',on);b.textContent=on?'Close ▴':'Open ▾';b.setAttribute('aria-expanded',on)};
    show(openUsers.has(u.id));b.onclick=()=>{const on=!openUsers.has(u.id);openUsers[on?'add':'delete'](u.id);show(on)};
@@ -339,13 +339,21 @@ function organizeUsers(t,list){
    tr.cells[0].append(' ',b);body.append(tr)});
   return{r,head,mine}});
  const q=bar.querySelector('input'),sel=bar.querySelector('select');
- q.oninput=sel.onchange=()=>{const f=q.value.trim().toLowerCase();groups.forEach(g=>{let n=0;
-  g.mine.forEach(({u,tr})=>{const ok=(sel.value==='all'||sel.value===g.r)&&`${u.name} ${u.email} ${u.emp||''}`.toLowerCase().includes(f);tr.hidden=!ok;n+=ok});g.head.hidden=!n})};
+ // a category stays closed until clicked; searching or choosing a role opens the matches
+ const draw=()=>{const f=q.value.trim().toLowerCase(),finding=!!f||sel.value!=='all';groups.forEach(g=>{let n=0;
+  const open=finding||openRoles.has(g.r),btn=g.head.querySelector('button');
+  g.mine.forEach(({u,tr})=>{const ok=(sel.value==='all'||sel.value===g.r)&&`${u.name} ${u.email} ${u.emp||''}`.toLowerCase().includes(f);tr.hidden=!(ok&&open);n+=ok});
+  g.head.hidden=!n;g.head.classList.toggle('open',open);btn.setAttribute('aria-expanded',open);btn.disabled=finding})};
+ groups.forEach(g=>g.head.querySelector('button').onclick=()=>{openRoles[openRoles.has(g.r)?'delete':'add'](g.r);draw()});
+ q.oninput=sel.onchange=draw;draw();
  document.getElementById('ocss')||document.head.insertAdjacentHTML('beforeend',`<style id="ocss">
  .ubar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.ubar input{flex:1;min-width:200px}
  table.usr tr[hidden]{display:none!important}
  table.usr tr.gh{display:block!important;border:0;padding:0;margin:16px 0 8px;font-size:17px;font-weight:bold}
  table.usr tr.gh td{background:none!important;padding:0!important}table.usr tr.gh td::before{display:none!important}
+ table.usr tr.gh{margin:0 0 8px}
+ table.usr td button.ghead{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0;padding:10px 14px;border:1px solid #8886;border-radius:10px;background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink);font:inherit;text-align:start;cursor:pointer;opacity:1}
+ table.usr tr.gh.open .arrow{transform:rotate(180deg)}
  table.usr tr:not(.gh):not(.open){margin-bottom:6px;padding:6px}
  table.usr tr:not(.gh):not(.open) td:nth-child(n+3){display:none!important}
  </style>`);
