@@ -34,6 +34,8 @@ dialog.pick{width:min(94vw,640px);max-height:88vh;border:1px solid var(--line);b
 #had{font-family:JameelNoori,"Noto Nastaliq Urdu",serif;font-size:21px;line-height:2.4;width:100%}
 </style>
 <link rel="stylesheet" href="./theme.css">
+<link rel="stylesheet" href="./styles.css">
+<script defer src="./styles.js"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
@@ -199,7 +201,7 @@ function showHadith(){
 new MutationObserver(()=>{if(S&&me)showHadith()}).observe(document.getElementById('app'),{childList:true,subtree:true});
 function render(){
  dir();scheme();const admin=rolesOf(me).includes('admin');
- const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>r==='admin')?[]:[['myprofile','My profile']]),...(canMarks()?[['marks','Exam marks']]:[]),...(canView()?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(canGroups()?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
+ const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>['admin','office'].includes(r))?[]:[['myprofile','My profile']]),...(canMarks()?[['marks','Exam marks']]:[]),...(canView()?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(canGroups()?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
  app.classList.toggle('mini',getLS('mini')==='1');app.innerHTML=`<header><button id="mn" aria-label="Menu">${ico('menu')}</button>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1 style="white-space:normal;line-height:1.2">${esc(schoolName())}<small style="display:block;font-size:.75em">${esc(S.city??'Rahim Yar Khan')}</small></h1>${page==='home'?'':`<span>${esc(me.name)} (${rn(me.role)})</span>`}<button id="dm" title="Dark mode" aria-label="Dark mode">${ico('moon')}</button><button id="rf" title="Refresh" aria-label="Refresh">${ico('refresh-cw')}</button><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
@@ -219,7 +221,7 @@ function render(){
   if(office)totals(m).catch(()=>{});
  }else if(page==='users'&&admin)users(m).catch(fail);
  else if(page==='students'&&visible().some(x=>x.id==='students'))students(m,{db,S,me,esc,say,fail}).catch(fail);
- else if((page==='staff'&&visible().some(x=>x.id==='staff'))||page==='myprofile')staff(m,{db,me,esc,say,fail,own:page==='myprofile'}).catch(fail);
+ else if((page==='staff'&&visible().some(x=>x.id==='staff'))||page==='myprofile')staff(m,{db,me,esc,say,fail}).catch(fail);
  else if(page==='fees'&&visible().some(x=>x.id==='fees'))fees(m,{db,S,me,esc,say,fail}).catch(fail);
  else if(PAGES[page]&&visible().some(x=>x.id===page))PAGES[page](m,{db,S,me,esc,say,fail}).catch(fail);
  else if(page==='tests'&&visible().some(x=>x.id==='tests'))tests(m,{db,S,me,esc,say,fail}).catch(fail);

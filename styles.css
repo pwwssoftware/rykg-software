@@ -1,0 +1,30 @@
+/* Style themes. Screen only; "Classic" changes nothing. */
+#stylepick{min-height:36px;width:auto}
+@media screen{
+/* Pill */
+html[data-style=pill] #app :is(button,input:not([type=checkbox]):not([type=radio]),select){border-radius:50px}
+html[data-style=pill] #app button{padding-inline:20px}
+html[data-style=pill] #app :is(.box,.kpi,.hero){border-radius:28px}
+html[data-style=pill] #app .dash button{border-radius:36px}
+/* 3D */
+html[data-style=d3] #app button{border:0;border-radius:10px;background:var(--card);color:var(--text);box-shadow:0 0 0 1px var(--line),0 5px 0 color-mix(in srgb,var(--brand) 55%,#000);margin-bottom:5px}
+html[data-style=d3] #app :is(button.go,nav button.on){background:linear-gradient(var(--brand-l),var(--brand));color:#fff}
+html[data-style=d3] #app button:active{translate:0 4px;box-shadow:0 1px 0 #0008}
+html[data-style=d3] #app :is(.box,.kpi){border:2px solid var(--line);border-radius:14px;box-shadow:0 7px 0 var(--line)}
+/* Sharp */
+html[data-style=sharp] #app :is(button,input,select,textarea,.box,.kpi,.hero){border-radius:0;box-shadow:none}
+html[data-style=sharp] #app button{border:2px solid var(--ink);text-transform:uppercase;font-size:13px;letter-spacing:.5px}
+html[data-style=sharp] #app button:hover{background:var(--ink);color:#fff}
+html[data-style=sharp] #app .box{border:2px solid var(--ink)}
+html[data-style=sharp] #app .dash button{border-inline-start-width:8px}
+/* Soft */
+html[data-style=soft] #app :is(button,.box,.kpi){border:0;border-radius:18px;box-shadow:5px 5px 12px #0000001f,-5px -5px 12px #ffffffb0}
+html[data-style=soft][data-theme=dark] #app :is(button,.box,.kpi){box-shadow:5px 5px 12px #0007,-3px -3px 10px #ffffff0d}
+html[data-style=soft] #app button:active{box-shadow:inset 3px 3px 7px #0004}
+html[data-style=soft] #app :is(input,select,textarea){border:0;border-radius:14px;box-shadow:inset 3px 3px 6px #0000001f,inset -3px -3px 6px #ffffff90}
+/* Glow */
+html[data-style=glow] #app button{border-radius:12px;border:2px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(110deg,#06b6d4,#8b5cf6,#ec4899) border-box;color:var(--text)}
+html[data-style=glow] #app :is(button.go,nav button.on){background:linear-gradient(110deg,#0891b2,#7c3aed,#db2777);color:#fff}
+html[data-style=glow] #app button:hover{box-shadow:0 0 18px #8b5cf6aa}
+html[data-style=glow] #app :is(.box,.kpi){border:1px solid #8b5cf655;border-radius:20px;box-shadow:0 12px 34px -18px #8b5cf6}
+}
