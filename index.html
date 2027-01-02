@@ -203,9 +203,18 @@ new MutationObserver(()=>{if(S&&me)showHadith()}).observe(document.getElementByI
 function render(){
  dir();scheme();const admin=rolesOf(me).includes('admin');
  const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>['admin','office'].includes(r))?[]:[['myprofile','My profile']]),...(canMarks()?[['marks','Exam marks']]:[]),...(canView()?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(canGroups()?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager'],['activity','Activity log']]:[])];
+ const navTop=app.querySelector(':scope>nav')?.scrollTop||0;
  app.classList.toggle('mini',getLS('mini')==='1');app.innerHTML=`<header><button id="mn" aria-label="Menu">${ico('menu')}</button>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1 style="white-space:normal;line-height:1.2">${esc(schoolName())}<small style="display:block;font-size:.75em">${esc(S.city??'Rahim Yar Khan')}</small></h1>${page==='home'?'':`<span>${esc(me.name)} (${rn(me.role)})</span>`}<button id="dm" title="Dark mode" aria-label="Dark mode">${ico('moon')}</button><button id="rf" title="Refresh" aria-label="Refresh">${ico('refresh-cw')}</button><button id="out">Log out</button></header>
- <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
+ <nav><button id="all" title="All tabs">${ico('layout-grid')}<span>All</span></button>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
+ // phone side menu: keep its scroll position, and show every tab together from "All"
+ {const side=app.querySelector(':scope>nav'),on=side.querySelector('.on');side.scrollTop=navTop;
+  requestAnimationFrame(()=>{if(on&&(on.offsetTop<side.scrollTop+60||on.offsetTop+on.offsetHeight>side.scrollTop+side.clientHeight))side.scrollTop=on.offsetTop-side.clientHeight/2});
+  $('#all').onclick=()=>{const d=document.createElement('dialog');d.className='allmenu';
+   d.innerHTML=`<div class="am-head"><b>All tabs</b><button data-x aria-label="Close">✕</button></div><div class="am-grid">${nav.map(([id,n])=>`<button data-go="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</div>`;
+   document.body.append(d);d.onclose=()=>d.remove();d.querySelector('[data-x]').onclick=()=>d.close();
+   d.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{d.close();page=b.dataset.go;render();scrollTo(0,0)});
+   d.showModal();icons()}}
  app.classList.add('in');setLS('logo',S.logo||'');setLS('school',[schoolName(),S.city??'Rahim Yar Khan'].filter(Boolean).join(', '));
  $('#mn').onclick=()=>setLS('mini',app.classList.toggle('mini')?'1':'0');queueMicrotask(icons);
  $('#dm').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;setLS('theme',t)};
