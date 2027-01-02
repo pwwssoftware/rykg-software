@@ -2,6 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://cdn.jsdelivr.net https://cdn.sheetjs.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' data: blob: https://*.googleapis.com https://www.gstatic.com https://www.google.com https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdn.sheetjs.com https://cdnjs.cloudflare.com; frame-src 'self' blob: https://www.google.com https://recaptcha.google.com https://www.recaptcha.net https://softwarryk.firebaseapp.com; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>School Management System</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu&family=Oswald:wght@700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
@@ -61,6 +62,7 @@ const exams=async(...a)=>(await import('./exams.js')).exams(...a);
 const timetable=async(...a)=>(await import('./timetable.js')).timetable(...a);
 import {clearCache} from './db.js';
 import guard from './appcheck.js';
+import {idleStart,idleStop,idleReset} from './idle.js';
 import {toEmail,noEmail,watch,changePassword,bulkPanel,syncPanel} from './accounts.js';
 import {fees} from './fees.js';
 import {record,once,justLoggedIn,beforeLogout} from './visits.js';
@@ -178,7 +180,7 @@ function login(){
  dir();app.className='';const lg=getLS('logo');app.innerHTML=`<div class="lg"><form class="box">${lg?.startsWith('data:image/')?`<img src="${esc(lg)}" alt="">`:'<div style="font-size:56px">🎓</div>'}<h2 style="margin:4px 0">${esc(getLS('school')||S.name)}</h2><p>Welcome. Please log in.</p>
  <label>Staff ID or email<input id="em" required dir="ltr"></label><label>Password<input id="pw" type="password" required dir="ltr"></label>
  <button class="go" style="width:100%">Log in</button><button type="button" id="fp">Forgot password</button></form></div>`;
- $('form').onsubmit=e=>{e.preventDefault();justLoggedIn.set();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(x=>{justLoggedIn.clear();record(db,'failed',{name:$('#em')?.value});fail(x)})};
+ $('form').onsubmit=e=>{e.preventDefault();justLoggedIn.set();idleReset();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(x=>{justLoggedIn.clear();record(db,'failed',{name:$('#em')?.value});fail(x)})};
  $('#fp').onclick=()=>$('#em').value&&noEmail(toEmail($('#em').value))?say('Ask the admin for a new login'):$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
 const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles.some(r=>rolesOf(me).includes(r)&&!roleOff(r,'tab:'+x.id))&&(!me.tabs||me.tabs.includes(x.id))&&!(x.id==='students'&&(me.noact||[]).includes('classdata')&&!rolesOf(me).includes('office'))));
@@ -210,7 +212,7 @@ function render(){
  app.classList.add('in');setLS('logo',S.logo||'');setLS('school',[schoolName(),S.city??'Rahim Yar Khan'].filter(Boolean).join(', '));
  $('#mn').onclick=()=>setLS('mini',app.classList.toggle('mini')?'1':'0');queueMicrotask(icons);
  $('#dm').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;setLS('theme',t)};
- $('#out').onclick=async()=>{page='home';await beforeLogout(db,{uid:me.id,name:me.name});signOut(auth)};
+ $('#out').onclick=async()=>{page='home';await beforeLogout(db,{uid:me.id,name:me.name});idleReset();signOut(auth)};
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=b.dataset.p;render()});
  const m=$('main');
  if(page==='home'){
@@ -490,10 +492,11 @@ function tabman(m){
 
 const fb=guard(initializeApp(config));auth=getAuth(fb);db=getFirestore(fb);
  onAuthStateChanged(auth,async u=>{clearCache();try{
-  if(!u){watch();login();if(!justLoggedIn.peek())once(db,'guest');return}
+  if(!u){idleStop();watch();login();try{if(sessionStorage.getItem('idleOut')){sessionStorage.removeItem('idleOut');say('Logged out after 30 minutes without use')}}catch{}if(!justLoggedIn.peek())once(db,'guest');return}
   const p=await getDoc(doc(db,'users',u.uid));
   if(!p.exists()||!p.data().active){say('Account is not active');return signOut(auth)}
   me={id:u.uid,...p.data()};watch(db,auth,u.uid);
+  if(!idleStart(()=>signOut(auth)))return;
   {const who={uid:me.id,name:me.name};if(justLoggedIn.take()){record(db,'login',who);try{sessionStorage.setItem('seen_visit_'+me.id,'1')}catch{}}else once(db,'visit',who)}
   if(me.mustChange)return changePassword(app,{db,auth,say,fail});
   const s=await getDoc(doc(db,'settings','school'));S={...structuredClone(DEF),...(s.data()||{})};
