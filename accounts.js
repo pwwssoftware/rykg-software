@@ -77,7 +77,7 @@ export function bulkPanel(m,{db,config,S,SUBJECTS,list,esc,say,fail}){
  box.querySelector('[data-nt]').onclick=async()=>{try{
   out.textContent='Reading staff…';
   const rows=(await getDocs(collection(db,'staff'))).docs.map(d=>d.data()).filter(p=>p.emp&&p.type!=='Teaching'&&(!p.status||p.status==='Active')&&!list.some(u=>u.emp===p.emp)).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
-  const ROLES=[['office','Office'],['librarian','Assistant Librarian'],['labattendant','Lab Attendant'],['exam','Exam branch'],['timetable','Time table in-charge'],['admin','Admin (full control)']];
+  const ROLES=[['office','Office'],['librarian','Assistant Librarian'],['labattendant','Lab Attendant'],['sportsincharge','Physical Instructor'],['exam','Exam branch'],['timetable','Time table in-charge'],['admin','Admin (full control)']];
   out.innerHTML=rows.length?`<table><tr><th></th><th>Name</th><th>Post</th><th>Access</th></tr>${rows.map((p,i)=>`<tr data-i="${i}"><td><input type="checkbox"></td><td>${esc(p.name)} (${esc(p.emp)})${p.type?'':'<br><small>Staff type not set</small>'}</td><td>${esc(p.desig||'')}</td><td><select>${ROLES.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></td></tr>`).join('')}</table><button class="go" data-go>Create ticked logins</button>`:'<p>Every non-teaching staff member already has a login.</p>';
   const go=out.querySelector('[data-go]');if(!go)return;
   go.onclick=async()=>{const pick=[...out.querySelectorAll('[data-i]')].filter(tr=>tr.querySelector('input').checked).map(tr=>({p:rows[tr.dataset.i],role:tr.querySelector('select').value})),made=[];
