@@ -2,12 +2,14 @@ import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const config={apiKey:"AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",authDomain:"softwarryk.firebaseapp.com",projectId:"softwarryk",storageBucket:"softwarryk.firebasestorage.app",messagingSenderId:"1090740832791",appId:"1:1090740832791:web:d8005539680cb15e2c2a52"};
 const db=getFirestore(initializeApp(config));
+once(db,'site');
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const dmy=v=>String(v||'').split('-').reverse().join('.');
 const lines=v=>String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const enc=a=>encodeURIComponent(a).replace(/\./g,'%2E');
 import admissionBlock from "./admission.js";
+import {once} from "./visits.js";
 let W={};
 const files=new Map();
 const file=id=>{if(!files.has(id))files.set(id,getDoc(doc(db,'website',id)).then(d=>d.data()?.data||'').catch(()=>{files.delete(id);return''}));return files.get(id)};

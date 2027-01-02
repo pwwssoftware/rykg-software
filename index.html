@@ -62,10 +62,11 @@ const timetable=async(...a)=>(await import('./timetable.js')).timetable(...a);
 import {clearCache} from './db.js';
 import {toEmail,noEmail,watch,changePassword,bulkPanel,syncPanel} from './accounts.js';
 import {fees} from './fees.js';
+import {record,once,justLoggedIn,beforeLogout} from './visits.js';
 const later=name=>async(...a)=>(await import(`./${name}.js`))[name](...a);
 const PAGES={bus:later('bus'),letters:later('letters'),messages:later('messages'),website:later('website'),papers:later('papers'),lab:later('lab'),sports:later('sports'),library:async(...a)=>(await import('./lab.js')).library(...a)};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
-const IC={home:'layout-dashboard',students:'graduation-cap',staff:'briefcase',tests:'clipboard-list',exams:'bar-chart-3',timetable:'calendar-days',ttview:'calendar-days',marks:'pencil',myprofile:'user',fees:'wallet',bus:'bus',lab:'flask-conical',library:'library',sports:'trophy',letters:'mail',messages:'message-circle',website:'globe',papers:'file-text',users:'users',settings:'settings',tabman:'layout-grid'};
+const IC={home:'layout-dashboard',students:'graduation-cap',staff:'briefcase',tests:'clipboard-list',exams:'bar-chart-3',timetable:'calendar-days',ttview:'calendar-days',marks:'pencil',myprofile:'user',fees:'wallet',bus:'bus',lab:'flask-conical',library:'library',sports:'trophy',letters:'mail',messages:'message-circle',website:'globe',papers:'file-text',users:'users',settings:'settings',tabman:'layout-grid',activity:'activity'};
 const ico=n=>`<i data-lucide="${n}"></i>`,icons=()=>window.lucide?.createIcons();
 window.ask=(msg,{input=false,danger=false}={})=>new Promise(done=>{const d=document.createElement('dialog');d.className='ask';
  d.innerHTML=`<form method="dialog"><p></p>${input?'<input autofocus>':''}<div>${/photos saved/.test(msg)?'':'<button value="no">Cancel</button>'}<button value="yes" class="go ${danger?'danger':''}">OK</button></div></form>`;
@@ -176,7 +177,7 @@ function login(){
  dir();app.className='';const lg=getLS('logo');app.innerHTML=`<div class="lg"><form class="box">${lg?.startsWith('data:image/')?`<img src="${esc(lg)}" alt="">`:'<div style="font-size:56px">🎓</div>'}<h2 style="margin:4px 0">${esc(getLS('school')||S.name)}</h2><p>Welcome. Please log in.</p>
  <label>Staff ID or email<input id="em" required dir="ltr"></label><label>Password<input id="pw" type="password" required dir="ltr"></label>
  <button class="go" style="width:100%">Log in</button><button type="button" id="fp">Forgot password</button></form></div>`;
- $('form').onsubmit=e=>{e.preventDefault();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(fail)};
+ $('form').onsubmit=e=>{e.preventDefault();justLoggedIn.set();signInWithEmailAndPassword(auth,toEmail($('#em').value),$('#pw').value).catch(x=>{justLoggedIn.clear();record(db,'failed',{name:$('#em')?.value});fail(x)})};
  $('#fp').onclick=()=>$('#em').value&&noEmail(toEmail($('#em').value))?say('Ask the admin for a new login'):$('#em').value?sendPasswordResetEmail(auth,$('#em').value).then(()=>say('Email sent')).catch(fail):say('Enter your email first');
 }
 const visible=()=>S.tabs.filter(x=>x.on&&(rolesOf(me).includes('admin')||x.roles.some(r=>rolesOf(me).includes(r)&&!roleOff(r,'tab:'+x.id))&&(!me.tabs||me.tabs.includes(x.id))&&!(x.id==='students'&&(me.noact||[]).includes('classdata')&&!rolesOf(me).includes('office'))));
@@ -201,14 +202,14 @@ function showHadith(){
 new MutationObserver(()=>{if(S&&me)showHadith()}).observe(document.getElementById('app'),{childList:true,subtree:true});
 function render(){
  dir();scheme();const admin=rolesOf(me).includes('admin');
- const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>['admin','office'].includes(r))?[]:[['myprofile','My profile']]),...(canMarks()?[['marks','Exam marks']]:[]),...(canView()?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(canGroups()?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager']]:[])];
+ const nav=[['home','Dashboard'],...(rolesOf(me).every(r=>['admin','office'].includes(r))?[]:[['myprofile','My profile']]),...(canMarks()?[['marks','Exam marks']]:[]),...(canView()?[['ttview','Time table']]:[]),...visible().map(x=>[x.id,x.e]),...(canGroups()?[['groups','Groups']]:[]),...(admin?[['users','Users'],['settings','Settings'],['tabman','Tab manager'],['activity','Activity log']]:[])];
  app.classList.toggle('mini',getLS('mini')==='1');app.innerHTML=`<header><button id="mn" aria-label="Menu">${ico('menu')}</button>${S.logo.startsWith('data:image/')?`<img alt="" src="${esc(S.logo)}">`:''}<h1 style="white-space:normal;line-height:1.2">${esc(schoolName())}<small style="display:block;font-size:.75em">${esc(S.city??'Rahim Yar Khan')}</small></h1>${page==='home'?'':`<span>${esc(me.name)} (${rn(me.role)})</span>`}<button id="dm" title="Dark mode" aria-label="Dark mode">${ico('moon')}</button><button id="rf" title="Refresh" aria-label="Refresh">${ico('refresh-cw')}</button><button id="out">Log out</button></header>
  <nav>${nav.map(([id,n])=>`<button data-p="${esc(id)}" class="${id===page?'on':''}">${ico(IC[id]||'folder')}<span>${esc(n)}</span></button>`).join('')}</nav><div class="ponly">${banner((nav.find(x=>x[0]===page)||['',''])[1],'Session '+S.year)}</div><main></main>`;
  $('#rf').onclick=()=>location.reload();
  app.classList.add('in');setLS('logo',S.logo||'');setLS('school',[schoolName(),S.city??'Rahim Yar Khan'].filter(Boolean).join(', '));
  $('#mn').onclick=()=>setLS('mini',app.classList.toggle('mini')?'1':'0');queueMicrotask(icons);
  $('#dm').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;setLS('theme',t)};
- $('#out').onclick=()=>{page='home';signOut(auth)};
+ $('#out').onclick=async()=>{page='home';await beforeLogout(db,{uid:me.id,name:me.name});signOut(auth)};
  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=b.dataset.p;render()});
  const m=$('main');
  if(page==='home'){
@@ -230,6 +231,7 @@ function render(){
  else if(page==='groups'&&canGroups())import('./groups.js').then(x=>x.groups(m,{db,S,esc,say,fail})).catch(fail);
  else if(page==='settings'&&admin){settings(m);import('./backup.js').then(x=>x.backup(m,{db,say,fail})).catch(fail)}
  else if(page==='tabman'&&admin)tabman(m);
+ else if(page==='activity'&&admin)import('./activity.js').then(x=>x.activity(m,{db,esc,say,fail})).catch(fail);
  else m.innerHTML=`<div class="box">This section has no content yet.</div>`;
 }
 
@@ -485,10 +487,11 @@ function tabman(m){
 
 const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
  onAuthStateChanged(auth,async u=>{clearCache();try{
-  if(!u){watch();return login()}
+  if(!u){watch();login();if(!justLoggedIn.peek())once(db,'guest');return}
   const p=await getDoc(doc(db,'users',u.uid));
   if(!p.exists()||!p.data().active){say('Account is not active');return signOut(auth)}
   me={id:u.uid,...p.data()};watch(db,auth,u.uid);
+  {const who={uid:me.id,name:me.name};if(justLoggedIn.take()){record(db,'login',who);try{sessionStorage.setItem('seen_visit_'+me.id,'1')}catch{}}else once(db,'visit',who)}
   if(me.mustChange)return changePassword(app,{db,auth,say,fail});
   const s=await getDoc(doc(db,'settings','school'));S={...structuredClone(DEF),...(s.data()||{})};
   if(!S.tabs.some(x=>x.id==='papers'))S.tabs.push(tab('papers','','Paper maker','exam','classteacher','teacher'));
