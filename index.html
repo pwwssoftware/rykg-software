@@ -217,8 +217,10 @@ function render(){
   const k=(label,val,c,id='')=>`<div class="kpi" style="--c:${c}">${label}<b ${id?`id="${id}"`:''}>${val}</b></div>`;
   m.innerHTML=`<div class="hero"><h2>${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}, ${esc(me.name)}</h2>${now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · Session ${esc(S.year)}</div>
   <div class="tiles4">${office?k('Students','…',HUE[0],'k1')+k('Staff','…',HUE[2],'k2')+k('Staff present today','…',HUE[1],'k3'):''}${k('Classes',S.classes.length,HUE[3])}</div>
+  <div class="box noprint"><button class="go" id="shw">Share school website</button> <small>Your own link: visits through it are counted under your name.</small></div>
   <div class="dash">${visible().map((x,n)=>`<button data-g="${esc(x.id)}" style="--c:${HUE[n%6]}">${ico(IC[x.id]||'folder')}${esc(x.e)}</button>`).join('')}</div>`;
   m.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{page=b.dataset.g;render()});
+  m.querySelector('#shw').onclick=()=>import('./share.js').then(x=>x.shareDialog(db,me.id)).catch(fail);
   if(office)totals(m).catch(()=>{});
  }else if(page==='users'&&admin)users(m).catch(fail);
  else if(page==='students'&&visible().some(x=>x.id==='students'))students(m,{db,S,me,esc,say,fail}).catch(fail);

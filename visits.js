@@ -10,7 +10,7 @@ function device(){
  return os+' · '+br;
 }
 // a random label for this browser, so repeat visits of one unknown visitor can be seen together
-function browserId(){
+export function browserId(){
  let id=store(local,'dev');
  if(!id){id=Math.random().toString(36).slice(2,8).toUpperCase();store(local,'dev',id)}
  return id;

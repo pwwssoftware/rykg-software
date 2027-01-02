@@ -64,7 +64,8 @@ const read=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.r
 async function photo(f){const img=await createImageBitmap(f);let max=1600,q=.82,out;
  do{const k=Math.min(1,max/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);max*=.85;q-=.04}while(out.length>700000);return out}
 
-export async function website(m,{db,S,esc,say,fail}){
+export async function website(m,{db,S,me,esc,say,fail}){
+ const {shareDialog,shareReport}=await import('./share.js');
  m.innerHTML='<div class="box load">Loading…</div>';
  const ref=doc(db,'website','main'),W={published:false,notices:[],gallery:[],results:[],...((await getDoc(ref)).data()||{})};
  const url=new URL('site.html',location.href).href;
@@ -77,6 +78,7 @@ export async function website(m,{db,S,esc,say,fail}){
   const open=[...m.querySelectorAll('details[open]')].map(d=>d.id);
   const part=(id,title,body)=>`<details class="box" id="${id}" ${open.includes(id)?'open':''}><summary><b>${title}</b></summary>${body}</details>`;
   m.innerHTML=`<div class="box"><h3>Website dashboard</h3><p>Anyone on the internet can read the website. Do not type private details here.</p><p><a href="${esc(url)}" target="_blank" rel="noopener">Open website</a></p></div>`
+  +part('p0','Website shares','<div id="shares">Loading…</div>')
   +part('p1','School information and text',`<form id="tf"><p><label><input type="checkbox" name="published" ${W.published?'checked':''}> Show the website to the public</label></p>
    ${LINE.map(([k,l])=>`<p><label>${l}<br><input name="${k}" value="${esc(W[k]||'')}" style="width:100%"></label></p>`).join('')}
    ${TEXT.map(([g,list])=>`<h4>${g}</h4>${list.map(([k,l])=>`<p><label>${l}<br><textarea name="${k}" rows="4" style="width:100%">${esc(W[k]||'')}</textarea></label></p>`).join('')}`).join('')}<button class="go">Save website</button></form>`)
@@ -86,6 +88,9 @@ export async function website(m,{db,S,esc,say,fail}){
   +part('p5','Results on the website',`<p>Only publish after checking marks. A result opens with the student’s B-Form number. Anyone who knows that number can see it. Students with missing marks or no B-Form number in the Students tab are left out.</p><p><label><input type="checkbox" id="wp"> Show student photos on result cards</label><br><small>Anyone who knows the B-Form number will see the photo. Take parents’ permission first.</small></p><p><select id="ex"><option value="">Loading exams…</option></select> <button class="go" id="pub">Publish</button></p><p><label><b>Or import from the separate exam app</b><br>In that app: Share &amp; backup → Save full backup. Then choose the file here.<br><input type="file" id="exf" accept=".json,application/json"></label></p>${W.results.map((r,i)=>`<p><b>${esc(r.exam+' – '+r.session)}</b> (${r.count??r.ids.length} students) <button data-un="${i}">Unpublish</button></p>`).join('')}`)
   +part('p6','Messages and admission inquiries','<button id="iq">Show messages</button><div id="inq"></div>');
   const $=s=>m.querySelector(s);
+  const sh=$('#shares'),shb=document.createElement('p');shb.innerHTML='<button class="go">Share website</button>';sh.before(shb);
+  shb.firstChild.onclick=()=>shareDialog(db,me.id);
+  shareReport(sh,{db,say,fail}).catch(e=>{sh.textContent='The share count could not be loaded. Check the Firebase rules.';console.error(e)});
   $('#tf').onsubmit=e=>{e.preventDefault();const f=e.target;run(f.querySelector('button'),async()=>{W.published=f.published.checked;[...LINE,...TEXT.flatMap(x=>x[1])].forEach(([k])=>W[k]=f.elements[k].value.trim());await put()})};
   m.querySelectorAll('[data-one]').forEach(i=>i.onchange=()=>i.files[0]&&run(i,async()=>{const k=i.dataset.one,old=W[k];W[k]=await upload(await photo(i.files[0]));await put();await drop(old)}));
   m.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>run(b,async()=>{const k=b.dataset.rm,old=W[k];W[k]='';await put();await drop(old)}));

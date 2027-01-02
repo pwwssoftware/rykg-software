@@ -3,6 +3,7 @@ import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs
 const config={apiKey:"AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",authDomain:"softwarryk.firebaseapp.com",projectId:"softwarryk",storageBucket:"softwarryk.firebasestorage.app",messagingSenderId:"1090740832791",appId:"1:1090740832791:web:d8005539680cb15e2c2a52"};
 const db=getFirestore(initializeApp(config));
 once(db,'site');
+arrival(db);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const dmy=v=>String(v||'').split('-').reverse().join('.');
@@ -10,6 +11,7 @@ const lines=v=>String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const enc=a=>encodeURIComponent(a).replace(/\./g,'%2E');
 import admissionBlock from "./admission.js";
 import {once} from "./visits.js";
+import {arrival,shareDialog} from "./share.js";
 let W={};
 const files=new Map();
 const file=id=>{if(!files.has(id))files.set(id,getDoc(doc(db,'website',id)).then(d=>d.data()?.data||'').catch(()=>{files.delete(id);return''}));return files.get(id)};
@@ -34,7 +36,7 @@ const views={
  home(){const stats=[['students','Students'],['teachers','Teachers'],['classes','Classes'],['awards','Achievements']].filter(([k])=>W['n_'+k]);
   return `<div class="hero" ${W.heroPhoto?`data-bg="${esc(W.heroPhoto)}"`:''}><div class="wrap"><div class="tags"><span>Free Education for Workers’ Children</span><span>Affordable Fees for Private Students</span></div>
   <h1>${esc(W.name)}</h1><p>${esc(W.welcome||'Welcome. We educate girls with discipline, confidence and strong character.')}</p>
-  <div class="acts"><a class="btn gold" href="#admissions">Admissions</a><a class="btn line" href="#results">Results</a><a class="btn line" href="#gallery">Gallery</a><a class="btn line" href="#contact">Contact</a></div></div></div>
+  <div class="acts"><a class="btn gold" href="#admissions">Admissions</a><a class="btn line" href="#results">Results</a><a class="btn line" href="#gallery">Gallery</a><a class="btn line" href="#contact">Contact</a><button class="btn line" data-share>Share website</button></div></div></div>
   ${W.notices?.length?sec('Latest news & announcements',cards(W.notices.slice(0,3).map(notice))+'<p><a href="#news">All notices</a></p>'):''}
   ${principal(true)}
   ${sec('About our school',`<div class="pre">${esc(W.about||t('commitment'))}</div><p><a href="#about">More about us</a></p>`)}
@@ -64,7 +66,7 @@ function chrome(){
  const li=([id,n])=>Array.isArray(n)?`<li><button class="drop" aria-haspopup="true" aria-expanded="false">${id} ▾</button><ul>${n.map(li).join('')}</ul></li>`:`<li><a href="#${id}" data-p="${id}">${n}</a></li>`;
  $('#top').innerHTML=`<div class="wrap bar"><a class="brand" href="#home"><img src="${esc(logo)}" alt="School logo"><span>${esc(W.name.split(',')[0].trim())}<small style="display:block;font:600 12px Inter,system-ui,sans-serif;color:#8a6d0f">${esc(W.city??'Rahim Yar Khan')}</small></span></a><form id="sf" role="search"><input id="find" type="search" placeholder="Search…" aria-label="Search the website"></form><button id="ham" aria-label="Menu" aria-expanded="false">☰</button><nav aria-label="Main"><ul>${PAGES.map(li).join('')}</ul></nav></div>`;
  const social=[['facebook','Facebook'],['youtube','YouTube'],['instagram','Instagram']].filter(([k])=>/^https:\/\//.test(W[k]||''));
- $('#foot').innerHTML=`<div class="wrap"><div class="grid"><div><h3>${esc(W.name)}</h3><p>${esc(W.address)}<br>Phone: ${esc(W.phone)}${W.email?'<br>'+esc(W.email):''}</p></div><div><h3>Quick links</h3><a href="#admissions">Admissions</a><a href="#results">Results</a><a href="#news">Notice board</a><a href="#gallery">Gallery</a></div><div><h3>Important pages</h3><a href="#about">About us</a><a href="#principal">Principal’s message</a><a href="#academics">Academics</a><a href="#contact">Contact</a></div>${social.length?`<div><h3>Follow us</h3>${social.map(([k,n])=>`<a href="${esc(W[k])}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>`:''}</div><small>© ${new Date().getFullYear()} ${esc(W.name)}. Website designed and developed by Ahmed Fraz.</small></div>`;
+ $('#foot').innerHTML=`<div class="wrap"><div class="grid"><div><h3>${esc(W.name)}</h3><p>${esc(W.address)}<br>Phone: ${esc(W.phone)}${W.email?'<br>'+esc(W.email):''}</p></div><div><h3>Quick links</h3><a href="#admissions">Admissions</a><a href="#results">Results</a><a href="#news">Notice board</a><a href="#gallery">Gallery</a></div><div><h3>Important pages</h3><a href="#about">About us</a><a href="#principal">Principal’s message</a><a href="#academics">Academics</a><a href="#contact">Contact</a></div>${social.length?`<div><h3>Follow us</h3>${social.map(([k,n])=>`<a href="${esc(W[k])}" target="_blank" rel="noopener">${n}</a>`).join('')}</div>`:''}</div><p class="noprint"><button class="btn line" data-share>Share website</button></p><small>© ${new Date().getFullYear()} ${esc(W.name)}. Website designed and developed by Ahmed Fraz.</small></div>`;
  let n=String(W.whatsapp||'').replace(/\D/g,'').replace(/^00/,'').replace(/^0/,'92');
  if(n.length>=11){$('#wa').href='https://wa.me/'+n;$('#wa').hidden=false}
  $('#ham').onclick=()=>$('#ham').setAttribute('aria-expanded',$('nav').classList.toggle('open'));
@@ -126,6 +128,7 @@ let album=[],at=0;
 const view=async()=>{const b=album[at],d=await file(b.dataset.img);$('#box img').src=d;$('#box img').alt=b.dataset.cap;$('#box figcaption').textContent=b.dataset.cap};
 const step=n=>{at=(at+n+album.length)%album.length;view()};
 document.addEventListener('click',async e=>{
+ if(e.target.closest('[data-share]'))return shareDialog(db);
  const g=e.target.closest('[data-img]');if(g){album=$$('[data-img]');at=album.indexOf(g);await view();$('#box').showModal();return}
  const p=e.target.closest('[data-pdf]');if(p){p.disabled=true;const d=await file(p.dataset.pdf);p.disabled=false;
   if(!d.startsWith('data:application/pdf')){p.textContent='File not available';return}
