@@ -100,13 +100,26 @@ export async function students(m,{db,S,me,esc,say,fail}){
    const q=$('#q').value.toLowerCase(),eq=(v,id)=>!$(id).value||norm(v)===norm($(id).value);
    shown=cache.filter(r=>[r.name,r.father,r.adm,r.roll].join(' ').toLowerCase().includes(q)&&eq(r.cls,'#fc')&&eq(r.sec,'#fs')&&eq(r.quota,'#fq')&&eq(r.transport||'No','#ft')&&eq(r.status||'Active','#fx'))
     .sort((a,b)=>a.cls.localeCompare(b.cls,undefined,{numeric:true})||byStudent(a,b));
-   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<table><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Roll</th><th>Adm No</th><th>Name</th><th>Father</th>${staff&&!hide.includes('cnic')?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.roll||'')}</td><td>${esc(r.adm)}</td><td><button class="who" data-v="${esc(r.adm)}"><s data-p="${esc(r.adm)}">${esc((r.name||'?')[0])}</s>${esc(r.name)}</button></td><td>${esc(r.father)}</td>${staff&&!hide.includes('cnic')?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
+   $('#res').innerHTML=`${chips([['Students',shown.length],...CHOICES.quota.map(q=>[q,shown.filter(r=>r.quota===q).length]),['Transport',shown.filter(r=>r.transport==='Yes').length]])}<style>.stu .fa{display:none}
+@media screen{
+ table.stu,table.stu tbody{display:block!important}table.stu tr:first-child{display:none!important}
+ table.stu tr{display:flex!important;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin:0 0 8px;cursor:pointer}
+ table.stu tr:hover{border-color:var(--ink)}
+ table.stu td{display:none!important}
+ table.stu td.nm{display:block!important;flex:1;border:0;padding:0;text-align:start;background:none!important}table.stu td.nm::before{content:none}
+ table.stu .who{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;width:100%;border:0;background:none;box-shadow:none;transform:none;text-align:start}
+ table.stu .who s{grid-row:span 2;width:48px;height:60px;border-radius:10px;margin:0;font-size:20px}
+ table.stu .nn{align-self:end;font-size:16px;font-weight:700}table.stu .fa{display:block;align-self:start;font-size:13px;font-weight:400;opacity:.7}
+ #app:has(details.opts[open]) table.stu td.ck{display:block!important;border:0;padding:0;background:none!important}#app:has(details.opts[open]) table.stu td.ck::before{content:none}
+}</style><table class="stu"><tr>${admin?'<th>Select</th>':''}<th>Sr.</th><th>Roll</th><th>Adm No</th><th>Name</th><th>Father</th>${staff&&!hide.includes('cnic')?'<th>Parent CNIC</th>':''}<th>Class</th><th>Quota</th></tr>${shown.slice(0,limit).map((r,i)=>`<tr>${admin?`<td class="ck"><input type="checkbox" data-s="${esc(r.adm)}" ${sel.has(r.adm)?'checked':''}></td>`:''}<td>${i+1}</td><td>${esc(r.roll||'')}</td><td>${esc(r.adm)}</td><td class="nm"><button class="who" data-v="${esc(r.adm)}"><s data-p="${esc(r.adm)}">${esc((r.name||'?')[0])}</s><span class="nn">${esc(r.name)}</span><small class="fa">${esc(r.father)}</small></button></td><td>${esc(r.father)}</td>${staff&&!hide.includes('cnic')?`<td>${esc(r.cnic||'-')}</td>`:''}<td>${esc(cl(r.cls,r.sec))}</td><td><em class="tag ${esc(r.quota)}">${esc(r.quota)}</em></td></tr>`).join('')}</table>${shown.length>limit?'<p class="noprint"><button id="more">Show more</button></p>':''}`;
    $('#res').querySelectorAll('[data-s]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.s):sel.delete(c.dataset.s);count()});count();
    cardify($('#res table'));
    // load a photo only when its row comes on screen
    const seen=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){seen.unobserve(e.target);thumb(db,e.target)}}),{rootMargin:'200px'});
    $('#res').querySelectorAll('s[data-p]').forEach(s=>seen.observe(s));const mb=$('#more');if(mb)mb.onclick=()=>{limit+=100;draw()};
    $('#res').querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>profile(cache.find(x=>x.adm===b.dataset.v)));
+   // the whole row opens the student, not only the name
+   $('#res').querySelectorAll('table.stu tr').forEach(tr=>tr.onclick=e=>{if(!e.target.closest('button,input,td.ck'))tr.querySelector('[data-v]')?.click()});
   };
   m.querySelectorAll('#q,#fs').forEach(e=>e.oninput=()=>{sel.clear();draw()});m.querySelectorAll('select').forEach(e=>e.onchange=()=>{if(e.id==='so')try{localStorage.setItem('rollOrder',e.value)}catch{}sel.clear();draw()});
   if(admin){
