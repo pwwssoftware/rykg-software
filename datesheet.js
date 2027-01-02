@@ -52,14 +52,14 @@ export function importBox(out,{db,S,all,k,esc,say,fail,addClasses,done}){
   const onSheet=[...new Map(found.flatMap(c=>x.classes[c].flatMap(r=>subjects(r.p))).map(s=>[norm(s),s])).values()];
   const options=[...new Set([...known,'SST','S.Studies','Isl'])];
   const pickRow=s=>{const v=meaning(s,saved,known),o=(val,text)=>`<option value="${esc(val)}" ${v===val?'selected':''}>${esc(text)}</option>`;
-   return `<tr><td>${esc(s)}${v===null?' <b style="color:#b3261e">نیا نام</b>':''}</td><td><select data-name="${norm(s)}">${o('','— مضمون چنیں —')}${options.map(n=>o(n,n)).join('')}${options.includes(s)?'':o(s,'نیا مضمون: '+s)}${o(SKIP,'یہ مضمون نہیں، چھوڑ دیں')}</select></td></tr>`};
+   return `<tr><td>${esc(s)}${v===null?' <b style="color:#b3261e">New name</b>':''}</td><td><select data-name="${norm(s)}">${o('','— Choose subject —')}${options.map(n=>o(n,n)).join('')}${options.includes(s)?'':o(s,'New subject: '+s)}${o(SKIP,'Not a subject, skip')}</select></td></tr>`};
   const isNew=s=>meaning(s,saved,known)===null;onSheet.sort((a,b)=>isNew(b)-isNew(a));
-  pre.innerHTML=`<div class="xf-card"><b>مضامین کے نام</b><p>بائیں طرف ڈیٹ شیٹ کا نام ہے، دائیں طرف سسٹم کا مضمون۔ غلط ہو تو بدل دیں، اگلی بار یاد رہے گا۔</p><table><tr><th>Date sheet</th><th>System</th></tr>${onSheet.map(pickRow).join('')}</table></div>${x.unknown.length?`<p>Columns not matched to a class: ${esc(x.unknown.join(', '))}</p>`:''}${found.map(c=>`<div class="xf-card"><b>Class ${esc(c)}</b><br>${x.classes[c].map(r=>`${esc(r.date.split('-').reverse().join('-'))} ${esc(r.day)}: ${esc(r.p)}`).join('<br>')}</div>`).join('')}<button class="go" data-save>Save date sheet</button>`;
+  pre.innerHTML=`<div class="xf-card"><b>Subject names</b><p>Left: name on the date sheet. Right: subject in the system. Change it if wrong; it will be remembered.</p><table><tr><th>Date sheet</th><th>System</th></tr>${onSheet.map(pickRow).join('')}</table></div>${x.unknown.length?`<p>Columns not matched to a class: ${esc(x.unknown.join(', '))}</p>`:''}${found.map(c=>`<div class="xf-card"><b>Class ${esc(c)}</b><br>${x.classes[c].map(r=>`${esc(r.date.split('-').reverse().join('-'))} ${esc(r.day)}: ${esc(r.p)}`).join('<br>')}</div>`).join('')}<button class="go" data-save>Save date sheet</button>`;
   pre.querySelector('[data-save]').onclick=async b=>{b.target.disabled=true;try{
     const time=out.querySelector('[data-time]').value.trim();
     if(!time){b.target.disabled=false;return say("Enter the paper time first")}
     const chosen={};pre.querySelectorAll('[data-name]').forEach(el=>chosen[el.dataset.name]=el.value);
-    if(Object.values(chosen).includes('')){b.target.disabled=false;return say("ہر نئے نام کا مضمون چنیں")}
+    if(Object.values(chosen).includes('')){b.target.disabled=false;return say("Choose a subject for every new name")}
     const slots=found.flatMap(c=>(S.classes.find(z=>z.name===c).sections||'').split(',').map(s=>s.trim()).filter(Boolean).map(s=>c+'|'+s));
     const made=new Set(all.map(e=>e.id));await addClasses(name,session,slots);
     const list=all.filter(e=>e.name===name&&e.session===session&&x.classes[e.cls]&&!e.locked&&!e.hidden),w=writeBatch(db),changes=[],lost=[];

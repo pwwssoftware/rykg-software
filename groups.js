@@ -32,14 +32,14 @@ export async function groups(m,{db,S,esc,say,fail}){
    if((await choiceDocs()).some(d=>Object.values(d.map||{}).some(v=>v.g===g.id)))return say('Students are in this group. Close it instead.');
    if(!await ask(`Delete ${g.cls} ${g.name}?`,{danger:true}))return;D.list.splice(b.dataset.del,1);await save();draw()}catch(x){fail(x)}});
   m.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{const i=+b.dataset.ed,g=D.list[i]||{cls:classes[0],name:'',comp:[],el:[]},f=m.querySelector('[data-form]');
-   f.innerHTML=`<form class="fgrid"><label>Class<select id="gc" ${i<0?'':'disabled'}>${classes.map(c=>`<option ${c===g.cls?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label>Group name<input id="gn" required value="${esc(g.name)}"></label><div data-subs style="grid-column:1/-1;overflow-x:auto"></div><label>نیا مضمون (صرف اگر فہرست میں نہ ہو)<input id="nw"></label><button type="button" data-addsub>+ فہرست میں شامل کریں</button><button class="go">Save group</button></form>`;
+   f.innerHTML=`<form class="fgrid"><label>Class<select id="gc" ${i<0?'':'disabled'}>${classes.map(c=>`<option ${c===g.cls?'selected':''}>${esc(c)}</option>`).join('')}</select></label><label>Group name<input id="gn" required value="${esc(g.name)}"></label><div data-subs style="grid-column:1/-1;overflow-x:auto"></div><label>New subject (only if not in the list)<input id="nw"></label><button type="button" data-addsub>+ Add to list</button><button class="go">Save group</button></form>`;
    // subjects are ticked, not typed, so they are spelled the same as in the exam and date sheet
    const q=k=>f.querySelector(k),pick={comp:new Set(g.comp),el:new Set(g.el)},extra=[];
    const table=()=>{const inExam=[...new Set(exams.filter(e=>e.cls===q('#gc').value).flatMap(e=>e.papers.map(p=>p.s)))];
     // an older short form that means the same subject moves to the exam's spelling
     for(const set of Object.values(pick))for(const x of [...set]){const y=inExam.find(n=>subName(n)===subName(x));if(y&&y!==x){set.delete(x);set.add(y)}}
     const chosen=[...pick.comp,...pick.el],rows=[...new Set([...inExam,...chosen,...extra,...SUBJECTS])];
-    q('[data-subs]').innerHTML=`<table><tr><th>Subject</th><th>لازمی / Compulsory</th><th>اختیاری / Elective</th></tr>${rows.map(n=>`<tr><td>${esc(n)}${inExam.length&&chosen.includes(n)&&!inExam.includes(n)?' <b style="color:#c00">امتحان میں نہیں</b>':''}</td>${['comp','el'].map(k=>`<td><input type="checkbox" data-k="${k}" value="${esc(n)}" ${pick[k].has(n)?'checked':''}></td>`).join('')}</tr>`).join('')}</table>`;
+    q('[data-subs]').innerHTML=`<table><tr><th>Subject</th><th>Compulsory</th><th>Elective</th></tr>${rows.map(n=>`<tr><td>${esc(n)}${inExam.length&&chosen.includes(n)&&!inExam.includes(n)?' <b style="color:#c00">Not in exam</b>':''}</td>${['comp','el'].map(k=>`<td><input type="checkbox" data-k="${k}" value="${esc(n)}" ${pick[k].has(n)?'checked':''}></td>`).join('')}</tr>`).join('')}</table>`;
     q('[data-subs]').querySelectorAll('[data-k]').forEach(c=>c.onchange=()=>{const k=c.dataset.k,o=k==='comp'?'el':'comp';
      if(c.checked){pick[k].add(c.value);pick[o].delete(c.value)}else pick[k].delete(c.value);table()})};
    table();q('#gc').onchange=table;
