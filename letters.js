@@ -10,6 +10,36 @@ const T={
  reply:{who:'',title:'Official Letter',subject:'',body:'Respected Sir / Madam,\n\nWith reference to your letter No. ________ dated ________ on the subject cited above, it is submitted that ________.\n\nSubmitted for your information, please.'}
 };
 
+// certificates for students who have passed Matric or Intermediate; the subject lines can be edited before issuing
+const BOARD='Board of Intermediate and Secondary Education, Bahawalpur';
+const MATRIC='English, Urdu, Islamiyat (Compulsory), Pakistan Studies, Tarjuma-tul-Quran';
+const INTER='English, Urdu, Islamic Education (Part I), Pakistan Studies (Part II), Tarjuma-tul-Quran';
+const passed=(exam,group,comp,el)=>`This is to certify that {name}, daughter of {father}, Admission No. {adm}, date of birth {dob}, was a regular student of this school in the session {session}. She passed the ${exam} Examination (${group} Group) held by the ${BOARD} in ________ (year) under Roll No. ________, obtaining ________ out of ________ marks, Grade ______.\n\nCompulsory Subjects: ${comp}\nElective Subjects: ${el}\n\nDuring her stay at this institution her conduct and character were good. She was regular and disciplined, and to the best of my knowledge she did not take part in any activity against the rules of the institution.\n\nI wish her success in her future life.`;
+for(const [key,label,exam,group,comp,el] of [
+ ['chBio','Matric Science - Biology','Secondary School Certificate','Science',MATRIC+', Mathematics','Physics, Chemistry, Biology'],
+ ['chComp','Matric Science - Computer','Secondary School Certificate','Science',MATRIC+', Mathematics','Physics, Chemistry, Computer Science'],
+ ['chArts','Matric Arts','Secondary School Certificate','Humanities',MATRIC+', General Mathematics, General Science','________, ________, ________'],
+ ['chMed','F.Sc Pre-Medical','Higher Secondary School Certificate','Pre-Medical',INTER,'Physics, Chemistry, Biology'],
+ ['chEng','F.Sc Pre-Engineering','Higher Secondary School Certificate','Pre-Engineering',INTER,'Mathematics, Physics, Chemistry'],
+ ['chGsc','Intermediate General Science','Higher Secondary School Certificate','General Science',INTER,'Mathematics, Statistics, Computer Science'],
+ ['chFa','F.A Humanities','Higher Secondary School Certificate','Humanities',INTER,'________, ________, ________']
+])T[key]={who:'students',title:`Character Certificate (${label})`,subject:'Character Certificate',body:passed(exam,group,comp,el)};
+Object.assign(T,{
+ provisional:{who:'students',title:'Provisional Certificate',subject:'Provisional Certificate',body:`This is to certify that {name}, daughter of {father}, Admission No. {adm}, a student of this school in the session {session}, has passed the ________ Examination held by the ${BOARD} in ________ (year) under Roll No. ________, obtaining ________ out of ________ marks, Grade ______.\n\nThis provisional certificate is issued on her request until the original certificate is received from the Board.`},
+ hope:{who:'students',title:'Hope Certificate',subject:'Hope Certificate',body:`This is to certify that {name}, daughter of {father}, Admission No. {adm}, is a student of class {class} at this school in the session {session}. She has appeared in the ________ Examination of the ${BOARD} under Roll No. ________, and the result is awaited.\n\nShe is a hardworking student and is expected to pass the examination. Her conduct is good.`},
+ noc:{who:'students',title:'No Objection Certificate (Migration)',subject:'No Objection Certificate for Migration',body:'This is to certify that {name}, daughter of {father}, Admission No. {adm}, studied in class {class} at this school in the session {session}. Date of birth according to school record is {dob}.\n\nThis school has no objection to her migration to ________. No dues are outstanding against her and her conduct has been good.'}
+});
+
+// staff: higher education, Hajj / Umrah, joining and transfer
+const EMP='{mrms} {name}, {desig}, Personal ID {emp}, CNIC No. {cnic}';
+Object.assign(T,{
+ studyNoc:{who:'staff',title:'NOC for Higher Education',subject:'No Objection Certificate for Higher Education',body:`This is to certify that ${EMP}, has been serving at this school since {doa}.\n\nThis school has no objection to {his} admission in ________ (degree / programme) at ________ (university / institute) for the session ________, provided that the studies do not affect {his} official duties and all rules of the department are followed.\n\nThis certificate is issued on {his} request.`},
+ hajj:{who:'staff',title:'NOC for Hajj',subject:'No Objection Certificate for performing Hajj',body:`This is to certify that ${EMP}, is a serving employee of this school since {doa}.\n\nThis school has no objection to {his} travelling to Saudi Arabia to perform Hajj in the year ________, from ________ to ________, Passport No. ________, subject to the sanction of leave by the competent authority. {He} will report back for duty after the leave.`},
+ umrah:{who:'staff',title:'NOC for Umrah',subject:'No Objection Certificate for performing Umrah',body:`This is to certify that ${EMP}, is a serving employee of this school since {doa}.\n\nThis school has no objection to {his} travelling to Saudi Arabia to perform Umrah from ________ to ________ (________ days), Passport No. ________, subject to the sanction of leave by the competent authority. {He} will report back for duty on ________.`},
+ joining:{who:'staff',title:'Joining Report',subject:'Joining Report',to:'The Principal',body:`Respected Sir / Madam,\n\nIn compliance with office order No. ________ dated ________, I report for duty at this school today, ________ (date), in the forenoon, on ________ (appointment / transfer / return from leave).\n\nMy joining report may kindly be accepted.\n\nName: {name}\nDesignation: {desig}\nPersonal ID: {emp}\nCNIC No.: {cnic}\n\nSignature of employee: ........................`},
+ relieving:{who:'staff',title:'Relieving Certificate (Transfer)',subject:'Relieving on Transfer',body:`In compliance with transfer order No. ________ dated ________, ${EMP}, is relieved of {his} duties at this school on ________ (date), in the afternoon, to join ________ (new school / office).\n\n{He} has handed over the charge, and no school property or dues are outstanding against {him}.\n\nWe thank {him} for {his} services and wish {him} success.`}
+});
+
 const readURL=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(f)});
 const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('This picture cannot be read'));i.src=src});
 async function shrink(file,max,type){
@@ -33,10 +63,12 @@ export async function letters(m,{db,S,me,esc,say,fail}){
 
  function list(){
   saved.sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
-  m.innerHTML=`<div class="box noprint"><div class="bar"><button class="go" id="new">New letter</button> <button class="go" id="bona">Bonafide from student database</button> <button class="go" id="rep">Reply to official letter</button>${admin?' <button id="set">Signature &amp; letter settings</button>':''}</div></div><div class="box"><h3>Saved letters</h3><table class="lt"><tr><th>Date</th><th>Dispatch No</th><th>Subject</th><th>To</th><th>Status</th><th>Action</th></tr>${saved.map(x=>`<tr><td>${esc(dmy(x.date))}</td><td>${esc(x.ref)}</td><td>${esc(x.subject)}</td><td>${esc(x.to)}</td><td>${x.issued?'Issued':'Draft'}</td><td><button data-o="${esc(x.id)}">Open</button>${admin?` <button data-d="${esc(x.id)}">Delete</button>`:''}</td></tr>`).join('')}</table></div>`;
+  m.innerHTML=`<div class="box noprint"><div class="bar"><button class="go" id="new">New letter</button> <button class="go" id="bona">Bonafide from student database</button> <button class="go" id="char">Character certificate</button> <button class="go" id="stf">Staff certificates</button> <button class="go" id="rep">Reply to official letter</button>${admin?' <button id="set">Signature &amp; letter settings</button>':''}</div></div><div class="box"><h3>Saved letters</h3><table class="lt"><tr><th>Date</th><th>Dispatch No</th><th>Subject</th><th>To</th><th>Status</th><th>Action</th></tr>${saved.map(x=>`<tr><td>${esc(dmy(x.date))}</td><td>${esc(x.ref)}</td><td>${esc(x.subject)}</td><td>${esc(x.to)}</td><td>${x.issued?'Issued':'Draft'}</td><td><button data-o="${esc(x.id)}">Open</button>${admin?` <button data-d="${esc(x.id)}">Delete</button>`:''}</td></tr>`).join('')}</table></div>`;
   cardify(m.querySelector('.lt'));
   m.querySelector('#new').onclick=()=>edit();
   m.querySelector('#bona').onclick=()=>edit(null,'bonafide');
+  m.querySelector('#char').onclick=()=>edit(null,'chBio');
+  m.querySelector('#stf').onclick=()=>edit(null,'joining');
   m.querySelector('#rep').onclick=()=>edit(null,'reply');
   if(admin)m.querySelector('#set').onclick=settings;
   m.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>edit(saved.find(x=>x.id===b.dataset.o)));
@@ -87,9 +119,11 @@ export async function letters(m,{db,S,me,esc,say,fail}){
   const show=()=>{read();const cc=String(L.cc||'').split('\n').map(x=>x.trim()).filter(Boolean);
    $('#res').innerHTML=`<style>@page{size:A4 portrait;margin:14mm}</style><div class="lp" style="background:#fff;color:#000;font:14px/1.7 Arial,sans-serif;padding:8px">${banner(L.title,'')}${L.issued?'':'<p class="noprint" style="color:#b00;text-align:center"><b>DRAFT – not yet issued</b></p>'}<p style="display:flex;justify-content:space-between"><span>Dispatch No: ${esc(L.ref||'______')}</span><span>Date: ${esc(dmy(L.date))}</span></p>${L.to?`<p dir="auto" style="white-space:pre-wrap">To: ${esc(L.to)}</p>`:''}<p dir="auto"><b>Subject: ${esc(L.subject)}</b></p>${L.reference?`<p dir="auto">Reference: ${esc(L.reference)}</p>`:''}<div dir="auto" style="white-space:pre-wrap;min-height:220px">${esc(L.body)}</div><div style="display:flex;justify-content:flex-end;margin-top:30px;break-inside:avoid"><div style="text-align:center;min-width:200px"><div style="height:70px;display:flex;align-items:flex-end;justify-content:center">${L.signed&&sign?`<img class="sig" src="${esc(sign)}" alt="signature" style="max-height:70px;max-width:200px">`:''}</div><div style="border-top:1.5px solid #000;padding-top:4px"><b>${esc(L.signer)}</b><br>${esc(schoolName())}<br>${esc(S.city||'Rahim Yar Khan')}</div></div></div>${cc.length?`<div dir="auto" style="margin-top:20px;font-size:13px;break-inside:avoid"><b>CC:</b><br>${cc.map((x,i)=>`${i+1}. ${esc(x)}`).join('<br>')}</div>`:''}</div>`};
   const apply=()=>{const t=T[$('#ty').value],p=person||{};
-   const data={name:p.name,father:p.father,adm:p.adm,dob:p.dob&&dmy(p.dob),doa:p.doa&&dmy(p.doa),desig:p.desig,class:p.cls?cl(p.cls,p.sec):''};
+   const data={name:p.name,father:p.father,adm:p.adm,dob:p.dob&&dmy(p.dob),doa:p.doa&&dmy(p.doa),desig:p.desig,class:p.cls?cl(p.cls,p.sec):'',session:S.year,emp:p.emp,cnic:p.cnic,
+    // words that depend on the staff member's gender
+    ...Object.fromEntries(Object.entries({mrms:['Mr.','Ms.'],he:['he','she'],He:['He','She'],his:['his','her'],him:['him','her']}).map(([k,[a,b]])=>[k,p.gender==='Male'?a:p.gender==='Female'?b:a+'/'+b]))};
    L.title=t.title;$('#sj').value=t.subject;$('#bd').value=person?fill(t.body,data):t.body;
-   $('#to').value=$('#ty').value==='parent'&&person?p.father||'':'';show()};
+   $('#to').value=$('#ty').value==='parent'&&person?p.father||'':t.to||'';show()};
   const picks=()=>{const who=T[$('#ty').value].who,q=$('#ps').value.trim().toLowerCase(),c=who==='students'?$('#cls').value:'';
    const found=(lists[who]||[]).filter(p=>(!c||p.cls+'|'+p.sec===c)&&label(who,p).toLowerCase().includes(q));
    $('#pk').innerHTML=found.slice(0,200).map(p=>`<option value="${esc(label(who,p))}" ${p===person?'selected':''}>${esc(label(who,p))}</option>`).join('')||'<option value="">Nobody found</option>'};
