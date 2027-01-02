@@ -141,3 +141,7 @@ dialog{border-radius:16px;border:1px solid var(--line);box-shadow:0 24px 60px #0
 .dash i{font-size:30px;line-height:1.2}
 @media(max-width:480px){.dash{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:96px;gap:8px}.dash button{font-size:12.5px;padding:6px}.dash svg.lucide{width:28px;height:28px}}
 }
+/* Students tab: action buttons inside a dropdown */
+div.box.noprint>details.opts{flex-basis:100%;min-width:0;box-sizing:border-box}details.opts>p{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+@media screen and (max-width:800px){details.opts>p>button{flex:1 1 130px}}
+details.opts label,details.opts input[type=file]{max-width:100%;box-sizing:border-box}
