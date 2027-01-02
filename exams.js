@@ -245,12 +245,17 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  async function edit(e){
   const b=m.querySelector('#res');
   const tt=await getDoc(doc(db,'timetable','main')).then(d=>d.data(),()=>null)||(await import('./tt-core.js')).DEF;
-  const names=[...new Set([...tt.teachers.map(t=>t.short),...e.papers.map(p=>p.teacher).filter(Boolean)])].sort();
+  // empty teacher boxes are filled from the time table; saved names are kept
+  const saved=(await getDoc(doc(db,'groups','subjectNames'))).data()?.names||{};
+  const auto=(await import('./ttlink.js')).classTeachers(tt,S,e.cls,e.sec,e.papers.map(p=>p.s),saved);
+  const filled=e.papers.map(p=>({...p,teacher:p.teacher||auto.teachers[p.s]||''})),incharge=e.incharge||auto.incharge;
+  const names=[...new Set([...tt.teachers.map(t=>t.short),...filled.map(p=>p.teacher).filter(Boolean)])].sort();
   const inp=(k,v,type='text',x='')=>`<input data-k="${k}" type="${type}" value="${esc(v??'')}" ${x}>`;
   const row=p=>`<tr><td>${inp('s',p.s,'text','list="subs" placeholder="Select or type" required size="14"')}</td><td>${inp('total',p.total,'number','min="1" required')}</td><td>${inp('date',p.date,!p.date||/^\d{4}-\d\d-\d\d$/.test(p.date)?'date':'text')}</td><td>${inp('time',p.time,'text','placeholder="9:00 – 12:00"')}</td><td>${inp('teacher',p.teacher,'text','list="tn" placeholder="Select or type"')}</td><td><button type="button" class="rm" >✕ Remove</button></td></tr>`;
-  b.innerHTML=`<form><h3>Exam setup – ${esc(e.name+' – Class '+cl(e.cls,e.sec))}</h3><div class="two"><label>Class teacher <input id="in" value="${esc(e.incharge)}" list="tn"></label><label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label><label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label></div>
+  b.innerHTML=`<form><h3>Exam setup – ${esc(e.name+' – Class '+cl(e.cls,e.sec))}</h3><div class="two"><label>Class teacher <input id="in" value="${esc(incharge)}" list="tn"></label><label>Pass % in each subject <input id="pa" type="number" value="${e.pass}"></label><label>Failed subjects allowed to still pass <input id="al" type="number" min="0" value="${e.allow}"></label></div>
+  <p><b>ٹیچرز کے نام ٹائم ٹیبل سے خود آتے ہیں۔ چیک کر کے Save setup دبائیں۔</b></p>
   <p>Date and time make the <b>Date sheet</b>. Subject teacher appears on the result statement, award list and teacher evaluation.</p><datalist id="subs">${SUBJECTS.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><datalist id="tn">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-  <div style="overflow-x:auto"><table class="setup"><thead><tr><th>Subject</th><th>Total marks</th><th>Paper date</th><th>Time</th><th>Subject teacher</th><th></th></tr></thead><tbody>${e.papers.map(row).join('')}</tbody></table></div>
+  <div style="overflow-x:auto"><table class="setup"><thead><tr><th>Subject</th><th>Total marks</th><th>Paper date</th><th>Time</th><th>Subject teacher</th><th></th></tr></thead><tbody>${filled.map(row).join('')}</tbody></table></div>
   <div class="bar"><button type="button" id="add">+ Add subject</button> <button class="go">Save setup</button></div></form>`;
   const body=b.querySelector('tbody'),v=id=>b.querySelector(id).value;
   body.onclick=ev=>{if(ev.target.classList.contains('rm'))ev.target.closest('tr').remove()};

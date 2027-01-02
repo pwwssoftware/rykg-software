@@ -52,6 +52,32 @@ const flat=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const NUM={one:'1',two:'2',three:'3',four:'4',five:'5',six:'6',seven:'7',eight:'8',nine:'9',ten:'10',i:'1',ii:'2',iii:'3',iv:'4',v:'5',vi:'6',vii:'7',viii:'8',ix:'9',x:'10'};
 const classKey=s=>{const k=flat(s).replace(/^(\d+)(st|nd|rd|th)$/,'$1');return NUM[k]||k};
 
+// which app class and section a time table class name means
+function place(name,S){
+ let cls=S.classes.find(x=>classKey(x.name)===classKey(name)),sec='';
+ const m=String(name).match(/^(.*?)[\s-]+([A-Za-z])$/);
+ if(!cls&&m){cls=S.classes.find(x=>classKey(x.name)===classKey(m[1]));sec=m[2].toUpperCase()}
+ const secs=cls?cls.sections.split(',').map(x=>x.trim()).filter(Boolean):[];
+ sec=sec?secs.find(x=>x.toUpperCase()===sec):secs.length===1?secs[0]:'';
+ return{cls,sec};
+}
+
+// class teacher and subject teachers of one class, for the exam's subjects (names = remembered date sheet spellings)
+export function classTeachers(D,S,cls,sec,subjects,names={}){
+ const std=s=>{const k=flat(s),v=names[k]&&names[k]!=='-'?names[k]:ALIAS[k]||s,f=flat(subName(v));
+  return ['sst','sstudies','socialstudies'].includes(f)?'sst':f};
+ // "Isl" without (C)/(E) means the class's only Islamiat paper
+ const isl=subjects.filter(s=>/^isl/i.test(s)),find=raw=>subjects.find(s=>std(s)===std(raw))||(/^(isl|islamiy?at|islamicstudies)$/.test(flat(raw))&&isl.length===1?isl[0]:'');
+ const found={};let incharge='';
+ D.classes.forEach(c=>{
+  const at=place(c.name,S);if(at.cls?.name!==cls||at.sec!==sec)return;
+  incharge=c.incharge||incharge;
+  Array.from(c.cells,x=>parseCell(x)).flat().forEach(e=>{if(!e.teacher)return;
+   const raw=e.subject.replace(/\(\s*\d\s*-\s*\d\s*\)/g,'').trim(),whole=find(raw);
+   (whole?[whole]:raw.split('/').map(find).filter(Boolean)).forEach(s=>(found[s]??=new Set()).add(e.teacher))})});
+ return{incharge,teachers:Object.fromEntries(Object.entries(found).map(([s,t])=>[s,[...t].join(' / ')]))};
+}
+
 // returns null when this Personal ID is not linked in the time table
 export async function fromTimetable(db,emp,S,subjects,pick){
  const snap=await getDoc(doc(db,'timetable','main')),D=snap.exists()?snap.data():DEF;
@@ -62,11 +88,7 @@ export async function fromTimetable(db,emp,S,subjects,pick){
  if(!t)return null;
  const teach=new Set(),missed=new Set(),incharge=[];
  D.classes.forEach(c=>{
-  let cls=S.classes.find(x=>classKey(x.name)===classKey(c.name)),sec='';
-  const m=String(c.name).match(/^(.*?)[\s-]+([A-Za-z])$/);
-  if(!cls&&m){cls=S.classes.find(x=>classKey(x.name)===classKey(m[1]));sec=m[2].toUpperCase()}
-  const secs=cls?cls.sections.split(',').map(x=>x.trim()).filter(Boolean):[];
-  sec=sec?secs.find(x=>x.toUpperCase()===sec):secs.length===1?secs[0]:'';
+  const{cls,sec}=place(c.name,S);
   const own=c.incharge&&bare(c.incharge)===bare(t.short);
   if(own){if(cls&&sec)incharge.push(cls.name+'|'+sec);else missed.add('In-charge of '+c.name)}
   Array.from(c.cells,x=>parseCell(x)).flat().filter(e=>keyName(e.teacher)===keyName(t.short)).forEach(e=>{
