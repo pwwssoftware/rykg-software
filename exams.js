@@ -35,40 +35,27 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  .rs .top th{background:#fff;border:0;font-size:13px}.xst{break-before:page}.xst table{margin-bottom:8px}.xst h4{margin:6px 0 2px;color:var(--t)}
  .bw .rh h2,.bw .rh h3,.bw .pt,.bw .m th,.bw .ok,.bw .m td.bad,.bw td.bad{color:#000!important}.bw th,.bw .m tr td{background:#fff!important}.bw2 th,.bw2 .m td{border-width:0 0 1px!important}
  .rc .info td,.rc .info td:nth-child(odd),.rc .m th,.rc .m td{font-size:12pt}.rc .info td,.rc .m th,.rc .m td{padding:4px 3px}
- .rc[class*=fx]{box-shadow:inset 0 0 0 3mm var(--t),inset 0 0 0 4.2mm var(--g)}
- .rc[class*=fx] .rh{background:linear-gradient(120deg,var(--t),var(--t2));color:#fff;border-radius:14px;padding:10px;border-bottom:5px solid var(--g)}
- .rc[class*=fx] .rh h2,.rc[class*=fx] .rh h3{color:#fff}.rc[class*=fx] .rh img{background:#fff;border-radius:50%;padding:4px}
- .rc[class*=fx] .info{margin-top:8px}.rc[class*=fx] .info td{border-bottom:2px solid #fff;background:var(--s)}.rc[class*=fx] .info td:nth-child(odd){color:var(--t)}
- .rc[class*=fx] .pt{background:linear-gradient(90deg,var(--t),var(--t2));color:#fff;border:0;border-left:8px solid var(--g);border-radius:8px;padding:4px 12px;margin:10px 0 4px;text-transform:uppercase;letter-spacing:1px}
- .rc[class*=fx] .m th{background:var(--t);color:#fff;border-bottom:4px solid var(--g)}.rc[class*=fx] .m td{border-bottom:1px solid var(--g)}.rc[class*=fx] .m tr:nth-child(even) td{background:var(--s)}
- .rc[class*=fx] .m tr:nth-last-child(2) td{background:var(--g);color:#000;border-bottom:2px solid var(--t)}
- .rc[class*=fx] .sign span{border-top-color:var(--g);color:var(--t)}
- .rc.fx1{--t2:#7b4bd6;--s:#f3eefe}.rc.fx2{--t2:#0a8fb8;--s:#e8f6fb}.rc.fx3{--t2:#d6456b;--s:#fff0e8}
- .rc.lh[class*=fx] .rh{background:none;border:0;color:#000}.rc.lh[class*=fx] .rh h3{color:var(--t)}
- .rc[class*=bk] .rh h2,.rc[class*=bk] .rh h3,.rc[class*=bk] .pt,.rc[class*=bk] .m th,.rc[class*=bk] .m td.ok,.rc[class*=bk] .m td.bad{color:#000}
- .rc[class*=bk] .m th,.rc[class*=bk] .m tr:nth-child(n) td{background:#fff}.rc[class*=bk] .m td.bad{text-decoration:underline}
- .rc.bk1{font-family:Georgia,"Times New Roman",serif;box-shadow:inset 0 0 0 4mm #fff,inset 0 0 0 4.8mm #000,inset 0 0 0 5.8mm #fff,inset 0 0 0 6.1mm #000}
- .rc.bk1 .rh{border-bottom:3px double #000;padding-bottom:6px}.rc.bk1 .rh h2{font-family:Georgia,"Times New Roman",serif}.rc.bk1 .info td{border-bottom:1px dotted #000}
- .rc.bk1 .pt{text-align:center;border:0;border-block:1px solid #000;font-variant:small-caps;letter-spacing:2px;margin:10px 0 6px}
- .rc.bk1 .m th{border-block:2px solid #000}.rc.bk1 .m td{border-bottom:1px solid #000}.rc.bk1 .sign span{border-top-width:1px}
- .rc.bk2 .rh{border:2px solid #000;padding:6px;margin-bottom:6px}.rc.bk2 .info td{border:1px solid #000;padding-inline:6px}.rc.bk2 .info td:nth-child(odd){color:#000;text-transform:uppercase}
- .rc.bk2 .pt{background:#000;color:#fff;text-align:center;border:0;padding:4px;text-transform:uppercase;letter-spacing:3px}
- .rc.bk2 .m th,.rc.bk2 .m td{border:1px solid #000}.rc.bk2 .m th{border-bottom-width:3px}.rc.bk2 .m tr:nth-last-child(2) td{border-block:3px solid #000}
- .rc.bk3{font-family:Helvetica,Arial,sans-serif}.rc.bk3 .rh{border-top:8px solid #000;border-bottom:1px solid #000;padding-block:8px}.rc.bk3 .info{margin-top:8px}.rc.bk3 .info td{border-bottom:1px solid #bbb}
- .rc.bk3 .pt{border:0;font-size:20px;text-transform:uppercase;letter-spacing:4px;margin-top:14px}.rc.bk3 .m th{text-align:center;border-bottom:4px solid #000}.rc.bk3 .m td{border-bottom:1px solid #bbb}
- .rc.bk3 .m tr:nth-last-child(2) td{border-block:3px solid #000}.rc.bk3 .sign span{border-top-width:1px}
- .rc.bk4 .rh{background:#000;color:#fff;padding:12px 10px;margin:0 -4mm 10px;border-bottom:6px double #fff;box-shadow:0 3px 0 #000}
- .rc.bk4 .rh h2,.rc.bk4 .rh h3{color:#fff}.rc.bk4 .rh img{background:#fff;padding:4px;border-radius:8px}
- .rc.bk4 .info{border:1.5px solid #000}.rc.bk4 .info td{border-bottom:1px solid #999;padding-inline:8px}.rc.bk4 .info td:nth-child(odd){color:#000}
- .rc.bk4 .pt{border:0;border-left:8px solid #000;border-bottom:2px solid #000;padding:2px 10px;margin:12px 0 6px}
- .rc.bk4 .m{border:1.5px solid #000}.rc.bk4 .m th{border-bottom:3px solid #000}.rc.bk4 .m td{border-bottom:1px solid #999}.rc.bk4 .m tr:nth-last-child(2) td{border-block:2px solid #000}
- .rc.lh.bk4 .rh{background:none;color:#000;margin:0 0 8px;padding:0;border:0;box-shadow:none}.rc.lh.bk4 .rh h3{color:#000;border-block:2px solid #000;padding:3px}
- .rc.bk5{border-left:12mm solid #000}.rc.bk5 .rh{border-bottom:5px solid #000;padding-bottom:8px}.rc.bk5 .info td{border-bottom:1px solid #000}
- .rc.bk5 .pt{background:#000;color:#fff;border:0;padding:4px 10px;width:max-content;margin-bottom:0}.rc.bk5 .m th{border-block:2px solid #000}.rc.bk5 .m td{border-bottom:1px solid #000;border-right:1px solid #ccc}.rc.bk5 .m tr:nth-last-child(2) td{border-bottom:4px solid #000}
- .rc.bk6{font-family:"Courier New",Courier,monospace}.rc.bk6 .rh{border-block:2px dashed #000;padding-block:8px}.rc.bk6 .rh h2{font-family:"Courier New",Courier,monospace;font-size:19px!important}.rc.bk6 .info td{border-bottom:1px dashed #000}
- .rc.bk6 .pt{border:0;text-align:center;text-transform:uppercase}.rc.bk6 .m th,.rc.bk6 .m td{border:1px dashed #000;padding-inline:2px}.rc.bk6 .sign span{border-top:2px dashed #000}
+ .rc[class*=md] .rh h2,.rc[class*=md] .rh h3,.rc[class*=md] .pt,.rc[class*=md] .m td.ok,.rc[class*=md] .m td.bad{color:#000}
+ .rc[class*=md] .info td:nth-child(odd){color:#000;font-weight:normal;text-transform:uppercase}
+ .rc[class*=md] .m th,.rc[class*=md] .m tr:nth-child(n) td{background:#fff}.rc[class*=md] .m th{color:#000;text-transform:uppercase;font-size:10pt}
+ .rc[class*=md] .m td:nth-child(2){text-align:left;padding-left:8px}.rc[class*=md] .m td.bad{text-decoration:underline;text-underline-offset:3px}
+ .rc[class*=md] .m tr:nth-last-child(2) td{font-size:14pt}.rc[class*=md] .m tr:last-child td{text-align:left;padding-left:8px}
+ .rc[class*=md] .sign span{border-top:1.5px solid #000}.rs[class*=md] th,.rs[class*=md] .bn .t{background:#fff}.rs[class*=md] .bn .t{color:#000;border:1.5px solid #000}.rs[class*=md] .bn h1{color:#000}.rs[class*=md] .bn{border-color:#000}.rs[class*=md] th{background:#fff}.rs[class*=md] th,.rs[class*=md] td{border-color:#000}.rs[class*=md] td.bad{color:#000;text-decoration:underline}
+ .rc[class*=md]{line-height:1.2}.rc[class*=md] .info td,.rc[class*=md] .m th,.rc[class*=md] .m td{padding-block:2px}.rc[class*=md] .m tr:nth-child(n) td{font-size:11.5pt}.rc[class*=md] .m tr:nth-last-child(2) td{font-size:13pt}
+ .rc.md1 .rh h3{letter-spacing:1px}.rc.md1 .info{margin-top:8px}.rc.md1 .info td{border-bottom:1px solid #000}
+ .rc.md1 .pt{border:0;text-transform:uppercase;letter-spacing:3px;margin:8px 0 4px}.rc.md1 .pt::after{content:'';display:block;width:24mm;border-bottom:5px solid #000;margin-top:2px}
+ .rc.md1 .m{border-block:4px solid #000}.rc.md1 .m th{border-bottom:2px solid #000}.rc.md1 .m td{border-bottom:1px solid #000}.rc.md1 .m tr:nth-last-child(2) td{border-block:3px double #000}
+ .rs.md1 table{border-block:3px solid #000}
+ .rc.md2 .info,.rc.md2 .m{border-collapse:separate;border-spacing:0;border:2px solid #000;border-radius:12px}.rc.md2 .info{margin-top:8px}.rc.md2 .info td{border-bottom:1px solid #000;padding-inline:9px}.rc.md2 .info tr:last-child td{border-bottom:0}
+ .rc.md2 .pt{border:2px solid #000;border-radius:30px;width:max-content;margin:8px auto 5px;padding:1px 22px;font-size:14px;text-transform:uppercase;letter-spacing:2px}
+ .rc.md2 .m th,.rc.md2 .m td{border-bottom:1px solid #000;border-right:1px solid #000}.rc.md2 .m tr>:last-child{border-right:0}.rc.md2 .m tr:last-child td{border-bottom:0}.rc.md2 .m th{border-bottom-width:3px}.rc.md2 .m tr:nth-last-child(2) td{border-block:3px solid #000}
+ .rs.md2 th,.rs.md2 td{padding:4px 3px}.rs.md2 table{border:2.5px solid #000}
+ .rc.md3 .rh h2,.rc.md3 .rh h3,.rc.md3 .pt{font-family:Georgia,"Times New Roman",serif}.rc.md3 .info{margin-top:8px;border-block:3px double #000}.rc.md3 .info td{border-bottom:1px dotted #000}
+ .rc.md3 .pt{text-align:center;border:0;margin:8px 0 4px;letter-spacing:1px}.rc.md3 .pt::before,.rc.md3 .pt::after{content:' ◆ ';font-size:11px;vertical-align:middle}
+ .rc.md3 .m{border:4px double #000}.rc.md3 .m th,.rc.md3 .m td{border:1px solid #000}.rc.md3 .m th{border-bottom:3px double #000}.rc.md3 .m tr:nth-last-child(2) td{border-block:3px double #000}
+ .rs.md3 table{border:4px double #000}
  .rc.lh .rh>img,.rc.lh .rh>.ph,.rc.lh .school{display:none}`;
- const paint=()=>{const v=m.querySelector('#th')?.value||'#0b6b4b,#0b6b4b',[t,g,fx]=v.startsWith('bw')?['#000','#000']:v.split(',');m.querySelectorAll('.rc,.rs').forEach(x=>{x.style.setProperty('--t',t);x.style.setProperty('--g',g);x.classList.remove('bw','bw1','bw2','fx1','fx2','fx3','bk1','bk2','bk3','bk4','bk5','bk6');if(v.startsWith('bw'))x.classList.add('bw',v);if(fx)x.classList.add(fx)})};
+ const paint=()=>{const v=m.querySelector('#th')?.value||'#0b6b4b,#0b6b4b',[t,g,fx]=v.startsWith('bw')?['#000','#000']:v.split(',');m.querySelectorAll('.rc,.rs').forEach(x=>{x.style.setProperty('--t',t);x.style.setProperty('--g',g);x.classList.remove('bw','bw2','md1','md2','md3');if(v.startsWith('bw'))x.classList.add('bw',v);if(fx)x.classList.add(fx)});const z=Math.min(40,Math.max(8,+m.querySelector('#tz')?.value||11));m.querySelectorAll('.rc .rh h3,.rs .bn .t').forEach(x=>x.style.fontSize=z+'pt')};
  const two=()=>m.querySelector('#lg2')?.value==='2';
  const logo2=()=>two()&&S.logo2?.startsWith('data:image/')?`<img src="${esc(S.logo2)}" alt="">`:'<span class="ph"></span>';
  const logo=()=>S.logo?.startsWith('data:image/')?`<img src="${esc(S.logo)}" alt="">`:'<span class="ph"></span>';
@@ -154,11 +141,12 @@ export async function exams(m,{db,S,me,esc,say,fail}){
  function actions(e,only){
   if(only)keep=only;
   const a=m.querySelector('#act');
-  a.innerHTML=`<p><select id="sub">${e.papers.filter(p=>mine(e,p.s)).map(p=>`<option>${esc(p.s)}</option>`).join('')}</select> ${open(e)?'<button id="mk" class="go">Enter marks</button>':'<span>Marks entry is closed.</span>'} <button id="aw">Award list</button></p>${own(e)?`<p><button id="st">Result statement</button> <button id="cd">Result cards</button> <select id="th"><option value="#0b6b4b,#0b6b4b">School format</option><option value="#12483f,#d99a22">Green &amp; gold</option><option value="#14315c,#c49a3a">Navy &amp; gold</option><option value="#6d1f33,#c9973f">Maroon &amp; gold</option><option value="#3b1c8c,#f2b632,fx1">★ Royal purple &amp; gold</option><option value="#06406e,#ffc43d,fx2">★ Ocean blue</option><option value="#a8262b,#ffb347,fx3">★ Sunset red &amp; orange</option><option value="#000,#000,bk1">B&amp;W – University classic</option><option value="#000,#000,bk2">B&amp;W – Board marksheet</option><option value="#000,#000,bk3">B&amp;W – Swiss modern</option><option value="#000,#000,bk4">B&amp;W – Header banner</option><option value="#000,#000,bk5">B&amp;W – Bold side band</option><option value="#000,#000,bk6">B&amp;W – Typewriter</option><option value="bw1">Black &amp; white – classic</option><option value="bw2">Black &amp; white – minimal</option></select> <label>Logos <select id="lg2"><option value="2">Two</option><option value="1">One</option></select></label> <label><input type="checkbox" id="lh"> Letterhead paper</label> <label>Top and bottom space (mm) <input type="number" id="mm" value="45" min="0" max="80" style="width:70px"></label> <label>Signature space from bottom (mm) <input type="number" id="sg" value="20" min="5" max="80" style="width:70px"></label> <label><input type="checkbox" id="ph"> Photo on card</label> <label>Statement order <select id="so"><option value="roll">Roll number</option><option value="pos">Position</option></select></label> ${e.name.startsWith('Annual')?'<button id="pm">Promotion sheet</button>':''} <button id="at">Attendance sheet</button> <button id="ds">Date sheet</button> <button id="sl">Roll no. slips</button> <button id="ed">Edit setup</button> <button id="lk">${e.locked?'Unlock':'Lock'} result</button></p>`:''}`;
+  a.innerHTML=`<p><select id="sub">${e.papers.filter(p=>mine(e,p.s)).map(p=>`<option>${esc(p.s)}</option>`).join('')}</select> ${open(e)?'<button id="mk" class="go">Enter marks</button>':'<span>Marks entry is closed.</span>'} <button id="aw">Award list</button></p>${own(e)?`<p><button id="st">Result statement</button> <button id="cd">Result cards</button> <select id="th"><option value="#0b6b4b,#0b6b4b">School format</option><option value="#000,#000,md1">Modern 1 – Clean lines</option><option value="#000,#000,md2">Modern 2 – Rounded box</option><option value="#000,#000,md3">Modern 3 – Framed grid</option><option value="bw2">Black &amp; white – minimal</option></select> <label>Exam / Session heading size <input type="number" id="tz" min="8" max="40" value="11" style="width:70px"></label> <label>Logos <select id="lg2"><option value="2">Two</option><option value="1">One</option></select></label> <label><input type="checkbox" id="lh"> Letterhead paper</label> <label>Top and bottom space (mm) <input type="number" id="mm" value="45" min="0" max="80" style="width:70px"></label> <label>Signature space from bottom (mm) <input type="number" id="sg" value="20" min="5" max="80" style="width:70px"></label> <label><input type="checkbox" id="ph"> Photo on card</label> <label>Statement order <select id="so"><option value="roll">Roll number</option><option value="pos">Position</option></select></label> ${e.name.startsWith('Annual')?'<button id="pm">Promotion sheet</button>':''} <button id="at">Attendance sheet</button> <button id="ds">Date sheet</button> <button id="sl">Roll no. slips</button> <button id="ed">Edit setup</button> <button id="lk">${e.locked?'Unlock':'Lock'} result</button></p>`:''}`;
   if(boss){const d=document.createElement('details');d.innerHTML='<summary>Print options (colour, letterhead, logos, order)</summary><div></div>';
-   ['#th','#lg2','#lh','#mm','#sg','#ph','#so'].forEach(s=>{const x=a.querySelector(s);if(x)d.lastChild.append(x.closest('label')||x)});a.append(d)}
+   ['#th','#tz','#lg2','#lh','#mm','#sg','#ph','#so'].forEach(s=>{const x=a.querySelector(s);if(x)d.lastChild.append(x.closest('label')||x)});a.append(d)}
   if(keep){a.querySelectorAll('p button').forEach(b=>{if(!keep.includes(b.id))b.remove()});if(!keep.includes('aw'))a.querySelector('#sub')?.remove();if(!keep.includes('st'))a.querySelector('details')?.remove()}
   const on=(id,f)=>{const b=a.querySelector(id);if(b)b.onclick=()=>Promise.resolve(f()).catch(fail)};
+  const tz=a.querySelector('#tz');if(tz){try{tz.value=localStorage.getItem('headSize')||tz.value}catch{}tz.oninput=()=>{try{localStorage.setItem('headSize',tz.value)}catch{}paint()}}
   const paper=()=>e.papers.find(p=>p.s===a.querySelector('#sub').value);
   const title=`${e.name} ${e.session}`,cls=`Class ${cl(e.cls,e.sec)}`;
   const dated=e.papers.filter(p=>p.date);
