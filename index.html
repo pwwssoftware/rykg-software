@@ -60,6 +60,7 @@ const tests=async(...a)=>(await import('./tests.js')).tests(...a);
 const exams=async(...a)=>(await import('./exams.js')).exams(...a);
 const timetable=async(...a)=>(await import('./timetable.js')).timetable(...a);
 import {clearCache} from './db.js';
+import guard from './appcheck.js';
 import {toEmail,noEmail,watch,changePassword,bulkPanel,syncPanel} from './accounts.js';
 import {fees} from './fees.js';
 import {record,once,justLoggedIn,beforeLogout} from './visits.js';
@@ -428,7 +429,7 @@ async function users(m){
   if(teaches()&&!teach.length&&!await ask('No subject is ticked. Create the user without subjects?'))return;
   const go=form.querySelector('.go');go.disabled=true;
   // separate connection so the admin stays logged in
-  const extra=initializeApp(config,'new'+Date.now());
+  const extra=guard(initializeApp(config,'new'+Date.now()));
   try{const email=$('#ue').value,c=await createUserWithEmailAndPassword(getAuth(extra),email,$('#up').value);
    await setDoc(doc(db,'users',c.user.uid),{name,email,role,duties,active:true,mustChange:true,emp,cls,sec,...teachData(teach)});say('User created');render()}
   catch(x){fail(x)}finally{go.disabled=false;await deleteApp(extra)}};
@@ -487,7 +488,7 @@ function tabman(m){
  m.querySelector('form').onsubmit=e=>{e.preventDefault();const n=$('#tn').value.trim(),r=$('#tr').value;if(n){S.tabs.push(tab('c'+Date.now(),n,n,...(r?[r]:[])));done()}};
 }
 
-const fb=initializeApp(config);auth=getAuth(fb);db=getFirestore(fb);
+const fb=guard(initializeApp(config));auth=getAuth(fb);db=getFirestore(fb);
  onAuthStateChanged(auth,async u=>{clearCache();try{
   if(!u){watch();login();if(!justLoggedIn.peek())once(db,'guest');return}
   const p=await getDoc(doc(db,'users',u.uid));

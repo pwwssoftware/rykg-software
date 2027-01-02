@@ -3,6 +3,7 @@ import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.12.
 import {getAuth,createUserWithEmailAndPassword,updatePassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {doc,getDoc,getDocs,setDoc,updateDoc,collection,onSnapshot} from "./db.js";
 import {idOf} from "./common.js";
+import guard from "./appcheck.js";
 
 const DOMAIN='@rykg.local';
 const slug=v=>String(v).toLowerCase().replace(/[^a-z0-9._-]/g,'').replace(/^\.+|\.+$/g,'');
@@ -26,7 +27,7 @@ export function changePassword(app,{db,auth,say,fail}){
 }
 
 async function create(db,config,base,data){
- const extra=initializeApp(config,'new'+Date.now()+Math.random()),auth=getAuth(extra);
+ const extra=guard(initializeApp(config,'new'+Date.now()+Math.random())),auth=getAuth(extra);
  try{for(let n=1;n<10;n++){
   const username=slug(base)+(n>1?'-'+n:''),password=newPass();let c;
   try{c=await createUserWithEmailAndPassword(auth,username+DOMAIN,password)}catch(x){if(x.code==='auth/email-already-in-use')continue;throw x}

@@ -1,7 +1,7 @@
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getFirestore,doc,getDoc,setDoc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const config={apiKey:"AIzaSyDyr-o-_tPbBDW16tiVE8CBhRXZwyvcibA",authDomain:"softwarryk.firebaseapp.com",projectId:"softwarryk",storageBucket:"softwarryk.firebasestorage.app",messagingSenderId:"1090740832791",appId:"1:1090740832791:web:d8005539680cb15e2c2a52"};
-const db=getFirestore(initializeApp(config));
+const db=getFirestore(guard(initializeApp(config)));
 once(db,'site');
 arrival(db);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -9,6 +9,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const dmy=v=>String(v||'').split('-').reverse().join('.');
 const lines=v=>String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);
 const enc=a=>encodeURIComponent(a).replace(/\./g,'%2E');
+import guard from "./appcheck.js";
 import admissionBlock from "./admission.js";
 import {once} from "./visits.js";
 import {arrival,shareDialog} from "./share.js";

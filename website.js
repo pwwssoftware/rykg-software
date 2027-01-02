@@ -43,9 +43,6 @@ function mark(v,total,passAt,gradeOf,failGrade){
  return{p:p.toFixed(2),res:pass?'PASS':'FAIL',g:pass?gradeOf(p):failGrade};
 }
 // small copy of a student photo for the result card
-async function thumb(data){if(!String(data||'').startsWith('data:image/'))return'';
- const img=new Image();img.src=data;await img.decode();const k=Math.min(1,240/Math.max(img.width,img.height)),c=document.createElement('canvas');
- c.width=img.width*k;c.height=img.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.8)}
 // results are filed under a fingerprint of the B-Form number, so the number itself is never put on the website
 const digits=v=>String(v||'').replace(/\D/g,'');
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -85,7 +82,7 @@ export async function website(m,{db,S,me,esc,say,fail}){
   +part('p2','Main photo and principal’s photo',[['heroPhoto','Home page photo (school building or activity)'],['principalPhoto','Principal’s photograph']].map(([k,l])=>`<p><label>${l}<br><input type="file" accept="image/*" data-one="${k}"></label> ${W[k]?`<button data-rm="${k}">Remove current photo</button>`:''}</p>`).join(''))
   +part('p3','News and notices',`<form id="nf" class="fgrid"><label>Date<input type="date" name="date" value="${today()}" required></label><label>Type<select name="cat">${opts(CATS)}</select></label><label>Title<input name="title" required maxlength="120"></label><label>Details<textarea name="text" rows="3"></textarea></label><label>PDF file (optional, up to 700 KB)<input type="file" name="pdf" accept="application/pdf"></label><button class="go">Publish notice</button></form>${W.notices.map((n,i)=>`<p><b>${esc(dmy(n.date))} – ${esc(n.title)}</b>${n.pdf?' (PDF)':''} <button data-nd="${i}">Remove</button></p>`).join('')}`)
   +part('p4','Gallery',`<form id="gf" class="fgrid"><label>Album<select name="cat">${opts(ALBUMS)}</select></label><label>Caption<input name="caption" maxlength="120"></label><label>Photos<input type="file" name="files" accept="image/*" multiple required></label><button class="go">Upload</button></form>${W.gallery.map((g,i)=>`<p>${esc(g.cat)} – ${esc(g.caption||'(no caption)')} <button data-gd="${i}">Remove</button></p>`).join('')}`)
-  +part('p5','Results on the website',`<p>Only publish after checking marks. A result opens with the student’s B-Form number. Anyone who knows that number can see it. Students with missing marks or no B-Form number in the Students tab are left out.</p><p><label><input type="checkbox" id="wp"> Show student photos on result cards</label><br><small>Anyone who knows the B-Form number will see the photo. Take parents’ permission first.</small></p><p><select id="ex"><option value="">Loading exams…</option></select> <button class="go" id="pub">Publish</button></p><p><label><b>Or import from the separate exam app</b><br>In that app: Share &amp; backup → Save full backup. Then choose the file here.<br><input type="file" id="exf" accept=".json,application/json"></label></p>${W.results.map((r,i)=>`<p><b>${esc(r.exam+' – '+r.session)}</b> (${r.count??r.ids.length} students) <button data-un="${i}">Unpublish</button></p>`).join('')}`)
+  +part('p5','Results on the website',`<p>Only publish after checking marks. A result opens with the student’s B-Form number. Anyone who knows that number can see it. Photos are never put on the website. Students with missing marks or no B-Form number in the Students tab are left out.</p>${W.results.map((r,i)=>`<p><b>${esc(r.exam+' – '+r.session)}</b> (${r.count??r.ids.length} students) <button data-un="${i}">Unpublish</button></p>`).join('')}`)
   +part('p6','Messages and admission inquiries','<button id="iq">Show messages</button><div id="inq"></div>');
   const $=s=>m.querySelector(s);
   const sh=$('#shares'),shb=document.createElement('p');shb.innerHTML='<button class="go">Share website</button>';sh.before(shb);
@@ -152,10 +149,8 @@ export async function website(m,{db,S,me,esc,say,fail}){
   const old=W.results.find(r=>r.exam===exam&&r.session===session);if(old)await erase(await idsOf(old));
   const headId=await upload(JSON.stringify(head)),index='idx_'+newId();
   await setDoc(doc(db,'website',index),{ids:[...docs.keys()]});
-  // photos go on the website only when the admin ticks the box
-  const pics=m.querySelector('#wp').checked;
-  for(const[,r]of docs){let p='';if(pics)try{p=await thumb(r.photo||(r.adm&&(await getDoc(doc(db,'studentPhotos',idOf(r.adm)))).data()?.data))}catch(x){console.error(x)}
-   delete r.adm;delete r.photo;delete r.bform;if(p)r.photo=p}
+  // photos are never put on the website
+  for(const[,r]of docs){delete r.adm;delete r.photo;delete r.bform}
   const list=[...docs];for(let i=0;i<list.length;i+=40){const b=writeBatch(db);list.slice(i,i+40).forEach(([id,r])=>b.set(doc(db,'publicResults',id),r));await b.commit()}
   W.results=[{exam,session,count:list.length,index,head:headId},...W.results.filter(r=>r!==old)];await put();await drop(old?.head);await drop(old?.index);
   if(noB.length||shared)return`Published ${list.length}. Left out: ${noB.length} without a matching 13 digit B-Form${noB.length?' ('+noB.slice(0,5).join(', ')+(noB.length>5?', …':'')+')':''}, ${shared} sharing a B-Form number.`;
